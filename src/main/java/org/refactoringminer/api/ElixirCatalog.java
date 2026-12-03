@@ -60,6 +60,19 @@ public class ElixirCatalog {
 		NAMES.put(RefactoringType.REUSE_STATIC_STRUCTURE, "Static structure reuse");
 		NAMES.put(RefactoringType.WIDEN_DEFINITION_SCOPE, "Widen or narrow definition scope");
 		NAMES.put(RefactoringType.CONVERT_CLOSURE, "Closure conversion");
+		NAMES.put(RefactoringType.DEFINE_MAP_SUBSET, "Defining a subset of a Map");
+		NAMES.put(RefactoringType.MODIFY_MAP_KEYS, "Modifying keys in a Map");
+		NAMES.put(RefactoringType.PIPELINE_USING_WITH, "Pipeline using \"with\"");
+		NAMES.put(RefactoringType.GROUP_PARAMETERS_IN_TUPLE, "Grouping parameters in tuple");
+		NAMES.put(RefactoringType.INLINE_MACRO, "Inline macro");
+		NAMES.put(RefactoringType.TUPLE_TO_STRUCT, "From tuple to struct");
+		NAMES.put(RefactoringType.GUARDS_TO_CONDITIONALS, "Converts guards to conditionals");
+		NAMES.put(RefactoringType.ADD_TYPE_DECLARATION, "Add type declarations and contracts");
+		NAMES.put(RefactoringType.INTRODUCE_PROCESS, "Introduce processes");
+		NAMES.put(RefactoringType.ADD_TAG_TO_MESSAGES, "Add a tag to messages");
+		NAMES.put(RefactoringType.REGISTER_PROCESS, "Register a process");
+		NAMES.put(RefactoringType.EXTRACT_BEHAVIOUR, "Behaviour extraction");
+		NAMES.put(RefactoringType.INLINE_BEHAVIOUR, "Behaviour inlining");
 		//the refactorings of the catalog that are detected with a type shared with the other languages
 		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
 		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");

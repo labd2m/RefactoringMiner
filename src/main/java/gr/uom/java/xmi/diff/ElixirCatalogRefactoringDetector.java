@@ -77,7 +77,17 @@ public class ElixirCatalogRefactoringDetector {
 			new Pattern(RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, ElixirCatalogRefactoringDetector::blocks, ElixirCatalogRefactoringDetector::blocksWithoutDuplicateMatch),
 			new Pattern(RefactoringType.REUSE_STATIC_STRUCTURE, (f, found) -> reusedStructures(f, found, false), (f, found) -> reusedStructures(f, found, true)),
 			new Pattern(RefactoringType.WIDEN_DEFINITION_SCOPE, ElixirCatalogRefactoringDetector::blocksWithoutAnonymousFunction, ElixirCatalogRefactoringDetector::blocksCallingAddedFunction),
-			new Pattern(RefactoringType.CONVERT_CLOSURE, ElixirCatalogRefactoringDetector::closuresWithFreeVariablesAsParameters, ElixirCatalogRefactoringDetector::anonymousFunctionsByParameters));
+			new Pattern(RefactoringType.CONVERT_CLOSURE, ElixirCatalogRefactoringDetector::closuresWithFreeVariablesAsParameters, ElixirCatalogRefactoringDetector::anonymousFunctionsByParameters),
+			new Pattern(RefactoringType.DEFINE_MAP_SUBSET, ElixirCatalogRefactoringDetector::mapsOfKeysOfMap, ElixirCatalogRefactoringDetector::mapTakes),
+			new Pattern(RefactoringType.MODIFY_MAP_KEYS, ElixirCatalogRefactoringDetector::keysMovedByPutAndDelete, ElixirCatalogRefactoringDetector::keysRenamedByMapNew),
+			new Pattern(RefactoringType.PIPELINE_USING_WITH, ElixirCatalogRefactoringDetector::conditionalCallSequences, ElixirCatalogRefactoringDetector::withCallSequences),
+			new Pattern(RefactoringType.GROUP_PARAMETERS_IN_TUPLE, ElixirCatalogRefactoringDetector::clausesByParameters, ElixirCatalogRefactoringDetector::clausesWithTupleParameter),
+			new Pattern(RefactoringType.INLINE_MACRO, ElixirCatalogRefactoringDetector::expandedMacroCalls, ElixirCatalogRefactoringDetector::expressions),
+			new Pattern(RefactoringType.TUPLE_TO_STRUCT, ElixirCatalogRefactoringDetector::tupleElementUpdates, ElixirCatalogRefactoringDetector::structFieldUpdates),
+			new Pattern(RefactoringType.GUARDS_TO_CONDITIONALS, ElixirCatalogRefactoringDetector::guardedClauses, ElixirCatalogRefactoringDetector::condsOverParameters),
+			new Pattern(RefactoringType.INTRODUCE_PROCESS, ElixirCatalogRefactoringDetector::blocks, ElixirCatalogRefactoringDetector::blocksWithoutProcess),
+			new Pattern(RefactoringType.ADD_TAG_TO_MESSAGES, ElixirCatalogRefactoringDetector::sentMessages, ElixirCatalogRefactoringDetector::sentTaggedMessages),
+			new Pattern(RefactoringType.REGISTER_PROCESS, ElixirCatalogRefactoringDetector::blocks, ElixirCatalogRefactoringDetector::blocksWithoutRegistration));
 
 	private static final Set<String> FUNCTION_DEFINITIONS = Set.of("def", "defp", "defmacro", "defmacrop");
 
@@ -92,6 +102,8 @@ public class ElixirCatalogRefactoringDetector {
 		final ElixirNode root;
 		/** the functions added to the module of the function, by name/arity, each as its body with its parameters as $1, $2, ... */
 		Map<String, String> addedFunctions = Map.of();
+		/** the macros of the model before, by Module.name/arity and name/arity, i.e., MyMacro.sum_macro/2 */
+		Map<String, Macro> macros = Map.of();
 		/** the name/arity of the functions added to the module, i.e., my_div/2 */
 		Set<String> addedNames = Set.of();
 
@@ -212,6 +224,7 @@ public class ElixirCatalogRefactoringDetector {
 				Function function2 = new Function(container2, content2);
 				function2.addedFunctions = addedFunctions;
 				function2.addedNames = addedNames(classDiff, childModel);
+				function1.macros = macros(parentModel);
 				for (Pattern pattern : PATTERNS) {
 					detect(pattern, function1, function2, refactorings);
 				}
@@ -1018,6 +1031,7 @@ public class ElixirCatalogRefactoringDetector {
 		aliases(module2, multi2, single2);
 		detectImportsAndSpecifications(classDiff, module1, module2, parentModel, childModel, refactorings);
 		detectOverloading(classDiff, parentModel, childModel, refactorings);
+		detectTypeDeclarations(classDiff, module1, module2, refactorings);
 		for (Map.Entry<String, ElixirNode> entry : multi1.entrySet()) {
 			if (multi2.containsKey(entry.getKey())) continue;
 			String prefix = entry.getKey().substring(0, entry.getKey().indexOf(" | "));
@@ -2183,5 +2197,523 @@ public class ElixirCatalogRefactoringDetector {
 			ElixirNode fn = node.children.get(0);
 			found.putIfAbsent("fn " + join(function, fn.children, ",") + " -> " + function.key(fn.body), node);
 		}
+	}
+
+	// ---------------------------------------------------------------- Defining a subset of a Map
+
+	/** the key of an entry of a map, i.e., "latitude" for "latitude" => l or :lat for lat: l */
+	private static String entryKey(Function function, ElixirNode entry) {
+		if (entry.kind == Kind.KW_PAIR) return ":" + entry.value;
+		if (entry.isBinary("=>") && isLiteral(entry.child(0))) return function.key(entry.child(0));
+		return null;
+	}
+
+	/** the map and key read by an expression, i.e., pickup | "latitude" for pickup["latitude"] or Map.get(pickup, "latitude") */
+	private static String readKey(Function function, ElixirNode node) {
+		if (node == null) return null;
+		if (node.kind == Kind.ACCESS && node.receiver != null && node.children.size() == 1 && isLiteral(node.child(0))) {
+			return function.key(node.receiver) + " | " + function.key(node.child(0));
+		}
+		if (isRemoteCall(node, "Map", "get") && node.children.size() == 2 && isLiteral(node.child(1))) {
+			return function.key(node.child(0)) + " | " + function.key(node.child(1));
+		}
+		return null;
+	}
+
+	/** the value matched to a variable before a node in its block, i.e., pickup["longitude"] for longitude */
+	private static ElixirNode valueOf(Function function, String variable, ElixirNode before) {
+		ElixirNode value = null;
+		for (ElixirNode node : function.nodes) {
+			//the nodes are in preorder: a node that holds the other one ends after it
+			if (node.end > before.start) continue;
+			if (node.isBinary("=") && node.child(0).kind == Kind.VAR && node.child(0).value.equals(variable)) value = node.child(1);
+		}
+		return value;
+	}
+
+	/** a map of two or more keys of another map, read directly or through variables, by the other map and the keys */
+	private static void mapsOfKeysOfMap(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.MAP || node.receiver != null || node.children.size() < 2) continue;
+			String map = null;
+			Set<String> keys = new TreeSet<>();
+			for (ElixirNode entry : node.children) {
+				String key = entryKey(function, entry);
+				ElixirNode value = entry.kind == Kind.KW_PAIR ? entry.body : entry.child(1);
+				if (value != null && value.kind == Kind.VAR) value = valueOf(function, value.value, node);
+				String read = readKey(function, value);
+				if (key == null || read == null || !read.endsWith(" | " + key)) {
+					map = null;
+					break;
+				}
+				String reader = read.substring(0, read.length() - key.length() - 3);
+				if (map != null && !map.equals(reader)) {
+					map = null;
+					break;
+				}
+				map = reader;
+				keys.add(key);
+			}
+			if (map != null) found.putIfAbsent(map + " | " + keys, node);
+		}
+	}
+
+	/** a Map.take of a list of keys, by the map and the keys */
+	private static void mapTakes(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isRemoteCall(node, "Map", "take") || node.children.size() != 2 || node.child(1).kind != Kind.LIST) continue;
+			if (node.child(1).children.stream().anyMatch(k -> !isLiteral(k))) continue;
+			Set<String> keys = new TreeSet<>(node.child(1).children.stream().map(function::key).toList());
+			found.putIfAbsent(function.key(node.child(0)) + " | " + keys, node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Modifying keys in a Map
+
+	/** a value of a map put under a new key and its old key deleted, by the map and the keys, i.e., pickup | "latitude" -> "lat" */
+	private static void keysMovedByPutAndDelete(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode put : function.nodes) {
+			if (!isRemoteCall(put, "Map", "put") || put.children.size() != 3 || !isLiteral(put.child(1))) continue;
+			ElixirNode value = put.child(2);
+			if (value.kind == Kind.VAR) value = valueOf(function, value.value, put);
+			String read = readKey(function, value);
+			String map = function.key(put.child(0));
+			if (read == null || !read.startsWith(map + " | ")) continue;
+			String old = read.substring(map.length() + 3);
+			for (ElixirNode delete : function.nodes) {
+				if (isRemoteCall(delete, "Map", "delete") && delete.children.size() == 2 && function.key(delete.child(1)).equals(old) && delete.start > put.start) {
+					found.putIfAbsent(map + " | " + old + " -> " + function.key(put.child(1)), put);
+					break;
+				}
+			}
+		}
+	}
+
+	/** a Map.new whose function renames a key, i.e., {"latitude", lat} -> {"lat", lat}, by the map and the keys */
+	private static void keysRenamedByMapNew(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isRemoteCall(node, "Map", "new") || node.children.size() != 2 || node.child(1).kind != Kind.FN) continue;
+			for (ElixirNode clause : node.child(1).children) {
+				ElixirNode pattern = clause.child(0), result = single(clause.body);
+				if (clause.children.size() != 1 || pattern == null || result == null || pattern.kind != Kind.TUPLE || result.kind != Kind.TUPLE) continue;
+				if (pattern.children.size() != 2 || result.children.size() != 2 || !isLiteral(pattern.child(0)) || !isLiteral(result.child(0))) continue;
+				if (pattern.child(1).kind != Kind.VAR || !function.key(pattern.child(1)).equals(function.key(result.child(1)))) continue;
+				found.putIfAbsent(function.key(node.child(0)) + " | " + function.key(pattern.child(0)) + " -> " + function.key(result.child(0)), node);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Pipeline using "with"
+
+	private static final Set<String> CONTROL = Set.of("if", "unless", "case", "cond", "with", "for", "try", "receive", "raise", "reraise", "throw", "fn", "quote", "unquote");
+
+	/** the calls of a node that are not arguments of other calls, in their order, i.e., valid_move(state,index) */
+	private static List<String> outerCalls(Function function, ElixirNode root) {
+		List<String> calls = new ArrayList<>();
+		for (ElixirNode node : function.nodes) {
+			if (node.start < root.start || node.end > root.end || node.kind != Kind.CALL || node.anonymous || CONTROL.contains(node.value) || node.value.equals("{}")) continue;
+			if (node.receiver == null && !node.parens && node.children.isEmpty()) continue;
+			ElixirNode parent = function.parent(node);
+			if (parent != null && (parent.kind == Kind.CALL && !CONTROL.contains(parent.value) || parent.kind == Kind.ACCESS || parent.receiver == node)) continue;
+			calls.add(call(function, node, null));
+		}
+		return calls;
+	}
+
+	/** a clause whose body checks the results of calls with if or case, by its calls */
+	private static void conditionalCallSequences(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			ElixirNode body = section(clause, "do");
+			if (body == null) continue;
+			boolean conditional = false, with = false;
+			for (ElixirNode node : function.nodes) {
+				if (node.start < body.start || node.end > body.end) continue;
+				if (isIf(node) || isCase(node) || isLocalCall(node, "case")) conditional = true;
+				if (isWith(node)) with = true;
+			}
+			List<String> calls = outerCalls(function, body);
+			if (conditional && !with && calls.size() >= 2) found.putIfAbsent("with " + calls, clause);
+		}
+	}
+
+	/** a with, by the calls of its clauses and of its body */
+	private static void withCallSequences(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isWith(node)) continue;
+			List<String> calls = new ArrayList<>();
+			for (ElixirNode clause : withClauses(node)) {
+				ElixirNode value = clause.isBinary("<-") || clause.isBinary("=") ? clause.child(1) : clause;
+				calls.addAll(outerCalls(function, value));
+			}
+			ElixirNode body = section(node, "do");
+			if (body != null) calls.addAll(outerCalls(function, body));
+			if (calls.size() >= 2) found.putIfAbsent("with " + calls, node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Grouping parameters in tuple
+
+	private static String clauseByParameters(Function function, ElixirNode clause, List<String> parameters) {
+		List<ElixirNode> conditions = new ArrayList<>();
+		conjuncts(guard(clause), conditions);
+		return head(clause).value + "(" + String.join(",", parameters) + ")" + clauseKey("", conditions.stream().map(function::key).toList(), function.key(section(clause, "do")));
+	}
+
+	/** a clause of two or more parameters, by its parameters and body */
+	private static void clausesByParameters(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			List<ElixirNode> parameters = parameters(clause);
+			if (parameters.size() < 2 || head(clause).kind != Kind.CALL) continue;
+			found.putIfAbsent(clauseByParameters(function, clause, parameters.stream().map(function::key).toList()), clause);
+		}
+	}
+
+	/** a clause with a tuple of variables as a parameter, i.e., {first, last} = group, by its parameters with the tuple spread and its body */
+	private static void clausesWithTupleParameter(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			if (head(clause) == null || head(clause).kind != Kind.CALL) continue;
+			List<String> parameters = new ArrayList<>();
+			boolean tuple = false;
+			for (ElixirNode parameter : parameters(clause)) {
+				ElixirNode pattern = parameter;
+				if (parameter.isBinary("=")) pattern = parameter.child(0).kind == Kind.TUPLE ? parameter.child(0) : parameter.child(1);
+				if (pattern.kind == Kind.TUPLE && pattern.children.size() >= 2 && pattern.children.stream().allMatch(c -> c.kind == Kind.VAR)) {
+					tuple = true;
+					pattern.children.forEach(c -> parameters.add(c.value));
+				}
+				else parameters.add(function.key(parameter));
+			}
+			if (tuple) found.putIfAbsent(clauseByParameters(function, clause, parameters), clause);
+		}
+	}
+
+	// ---------------------------------------------------------------- Inline macro
+
+	/** a macro by its parameters and the code it quotes */
+	record Macro(List<String> parameters, String body) {}
+
+	private static final Map<UMLModel, Map<String, Macro>> MACROS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+	/** a key without any space, for a key built from pieces of others, whose spaces around parentheses differ, i.e., v1+v2 */
+	private static String compact(String key) {
+		return key.replaceAll("\\s+", "");
+	}
+
+	/** the layout of a key, as Function.key does it, of a text */
+	private static String layout(String text) {
+		return withoutComments(text).replaceAll("\\s+", " ").strip().replaceAll("\\(\\s*\\)", "").replaceAll("\\s*([(),\\[\\]{}])\\s*", "$1");
+	}
+
+	/** the macros that quote code, of the files of a model, i.e., MyMacro.sum_macro/2 and sum_macro/2 */
+	private static Map<String, Macro> macros(UMLModel model) {
+		return MACROS.computeIfAbsent(model, m -> {
+			Map<String, Macro> macros = new LinkedHashMap<>();
+			for (String content : m.getElixirSourceMap().values()) {
+				if (!content.contains("defmacro")) continue;
+				ElixirNode file = new ElixirParser(content).parseFile();
+				List<ElixirNode> pending = new ArrayList<>(List.of(file));
+				Map<ElixirNode, String> modules = new java.util.HashMap<>();
+				while (!pending.isEmpty()) {
+					ElixirNode node = pending.remove(0);
+					if (node == null) continue;
+					String module = modules.get(node);
+					if (isLocalCall(node, "defmodule") && node.child(0) != null && node.child(0).kind == Kind.ALIAS) module = node.child(0).value;
+					if (isLocalCall(node, "defmacro") && node.child(0) != null && node.child(0).kind == Kind.CALL) {
+						ElixirNode quote = single(section(node, "do"));
+						ElixirNode quoted = quote != null && isLocalCall(quote, "quote") ? section(quote, "do") : null;
+						if (quoted != null && node.child(0).children.stream().allMatch(p -> p.kind == Kind.VAR)) {
+							String body = layout(content.substring(Math.max(0, quoted.start), Math.min(quoted.end, content.length())));
+							Macro macro = new Macro(node.child(0).children.stream().map(p -> p.value).toList(), body);
+							String name = node.child(0).value + "/" + node.child(0).children.size();
+							macros.putIfAbsent(name, macro);
+							if (module != null) macros.putIfAbsent(module.substring(module.lastIndexOf('.') + 1) + "." + name, macro);
+						}
+					}
+					List<ElixirNode> children = new ArrayList<>(node.children);
+					if (node.doBlock != null) children.addAll(node.doBlock.values());
+					if (node.body != null) children.add(node.body);
+					for (ElixirNode child : children) if (child != null && module != null) modules.put(child, module);
+					pending.addAll(children);
+				}
+			}
+			return macros;
+		});
+	}
+
+	/** a call of a macro, as the code it expands to, i.e., v1 + v2 for MyMacro.sum_macro(v1, v2) */
+	private static void expandedMacroCalls(Function function, Map<String, ElixirNode> found) {
+		if (function.macros.isEmpty()) return;
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.CALL || node.anonymous) continue;
+			String name = node.value + "/" + node.children.size();
+			if (node.receiver != null) {
+				if (node.receiver.kind != Kind.ALIAS) continue;
+				name = node.receiver.value.substring(node.receiver.value.lastIndexOf('.') + 1) + "." + name;
+			}
+			Macro macro = function.macros.get(name);
+			if (macro == null) continue;
+			String body = macro.body();
+			for (int i = 0; i < macro.parameters().size(); i++) {
+				body = body.replace("unquote(" + macro.parameters().get(i) + ")", "\u0001" + i + "\u0002");
+			}
+			for (int i = 0; i < macro.parameters().size(); i++) body = body.replace("\u0001" + i + "\u0002", function.key(node.child(i)));
+			found.putIfAbsent(compact(body), node);
+		}
+	}
+
+	/** every expression of a function */
+	private static void expressions(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.BLOCK && node.kind != Kind.CLAUSE) found.putIfAbsent(compact(function.key(node)), node);
+		}
+	}
+
+	// ---------------------------------------------------------------- From tuple to struct
+
+	/** a put_elem of an element computed from itself, as the update, i.e., $v <- $cur * value for put_elem(tuple, 2, elem(tuple, 2) * value) */
+	private static void tupleElementUpdates(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isLocalCall(node, "put_elem") || node.children.size() != 3 || node.child(0).kind != Kind.VAR || node.child(1).kind != Kind.NUMBER) continue;
+			String variable = node.child(0).value;
+			String value = function.key(node.child(2));
+			String current = value.replace("elem(" + variable + "," + function.key(node.child(1)) + ")", "$cur");
+			if (current.equals(value)) continue;
+			found.putIfAbsent("$v <- " + compact(replaceVariable(current, variable, "$v")), node);
+		}
+	}
+
+	/** an update of a field of a struct computed from itself, as the update, i.e., $v <- $cur * value for %Order{order | total: order.total * value} */
+	private static void structFieldUpdates(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.STRUCT || node.children.size() != 2 || !node.child(0).isBinary("|") || node.child(0).child(0) == null
+					|| node.child(0).child(0).kind != Kind.VAR || node.child(1).kind != Kind.KW_PAIR) continue;
+			String variable = node.child(0).child(0).value;
+			ElixirNode field = node.child(1);
+			String value = function.key(field.body);
+			String current = value.replaceAll("(?<![A-Za-z0-9_.])" + java.util.regex.Pattern.quote(variable + "." + field.value) + "(?![A-Za-z0-9_?!(])", "\\$cur");
+			if (current.equals(value)) continue;
+			found.putIfAbsent("$v <- " + compact(replaceVariable(current, variable, "$v")), node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Converts guards to conditionals
+
+	/** a text with the variables of parameters as $1, $2, ... */
+	private static String withParameters(String text, List<ElixirNode> parameters) {
+		for (int i = 0; i < parameters.size(); i++) text = replaceVariable(text, parameters.get(i).value, "$" + (i + 1));
+		return text;
+	}
+
+	/** the clauses of a function with guards over variables, by their guards and bodies with the parameters as $1, $2, ... */
+	private static void guardedClauses(Function function, Map<String, ElixirNode> found) {
+		List<ElixirNode> clauses = clauses(function);
+		if (clauses.size() < 2) return;
+		List<String> branches = new ArrayList<>();
+		for (ElixirNode clause : clauses) {
+			List<ElixirNode> parameters = parameters(clause);
+			if (guard(clause) == null || parameters.stream().anyMatch(p -> p.kind != Kind.VAR)) return;
+			branches.add(withParameters(function.key(guard(clause)) + " -> " + function.key(section(clause, "do")), parameters));
+		}
+		found.putIfAbsent(branches.toString(), clauses.get(0));
+	}
+
+	/** a function of one clause whose body is a cond over its parameters, by its conditions and bodies, without a last branch that raises */
+	private static void condsOverParameters(Function function, Map<String, ElixirNode> found) {
+		List<ElixirNode> clauses = clauses(function);
+		if (clauses.size() != 1) return;
+		List<ElixirNode> parameters = parameters(clauses.get(0));
+		if (parameters.isEmpty() || parameters.stream().anyMatch(p -> p.kind != Kind.VAR)) return;
+		for (ElixirNode node : function.nodes) {
+			if (!isLocalCall(node, "cond") || section(node, "do") == null) continue;
+			List<String> branches = new ArrayList<>();
+			List<ElixirNode> conditions = section(node, "do").children;
+			for (int i = 0; i < conditions.size(); i++) {
+				ElixirNode branch = conditions.get(i);
+				ElixirNode result = single(branch.body);
+				boolean last = i == conditions.size() - 1;
+				if (last && branch.child(0) != null && branch.child(0).kind == Kind.BOOL && result != null && isLocalCall(result, "raise")) continue;
+				branches.add(withParameters(function.key(branch.child(0)) + " -> " + function.key(branch.body), parameters));
+			}
+			if (branches.size() >= 2) found.putIfAbsent(branches.toString(), node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Introduce processes
+
+	private static boolean isProcessStart(ElixirNode node) {
+		return node.kind == Kind.CALL && node.children.size() == 1 && node.child(0).kind == Kind.FN && node.child(0).children.size() == 1
+				&& node.child(0).child(0).children.isEmpty()
+				&& (isLocalCall(node, "spawn") || node.receiver != null && node.receiver.kind == Kind.ALIAS && node.receiver.value.equals("Task")
+						&& Set.of("start", "async", "start_link").contains(node.value));
+	}
+
+	/** a block that runs statements in a new process, i.e., Task.start(fn -> .. end), by its statements with those run in their place */
+	private static void blocksWithoutProcess(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 2) continue;
+			for (int i = 0; i < block.children.size(); i++) {
+				ElixirNode statement = block.children.get(i);
+				if (!isProcessStart(statement)) continue;
+				List<String> keys = new ArrayList<>();
+				for (int j = 0; j < block.children.size(); j++) {
+					if (j == i) statements(statement.child(0).child(0).body).forEach(s -> keys.add(function.key(s)));
+					else keys.add(function.key(block.children.get(j)));
+				}
+				found.putIfAbsent(String.join(" ; ", keys), statement);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Add a tag to messages
+
+	private static boolean isSend(ElixirNode node) {
+		return node.kind == Kind.CALL && node.children.size() == 2 && node.value.equals("send")
+				&& (node.receiver == null || node.receiver.kind == Kind.ALIAS && Set.of("Kernel", "Process").contains(node.receiver.value));
+	}
+
+	/** a message sent to a process, by the process and the message */
+	private static void sentMessages(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (isSend(node)) found.putIfAbsent("send(" + function.key(node.child(0)) + "," + function.key(node.child(1)) + ")", node);
+		}
+	}
+
+	/** a message sent with a tag, i.e., send(pid, {tag, msg}), by the process and the message without the tag */
+	private static void sentTaggedMessages(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isSend(node) || node.child(1).kind != Kind.TUPLE || node.child(1).children.size() != 2) continue;
+			found.putIfAbsent("send(" + function.key(node.child(0)) + "," + function.key(node.child(1).child(1)) + ")", node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Register a process
+
+	/** a block that registers a process under a name, by its statements without the registration and with the process in place of the name */
+	private static void blocksWithoutRegistration(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 3) continue;
+			for (int i = 0; i < block.children.size(); i++) {
+				ElixirNode statement = block.children.get(i);
+				if (!isRemoteCall(statement, "Process", "register") || statement.children.size() != 2 || statement.child(0).kind != Kind.VAR
+						|| statement.child(1).kind != Kind.ATOM) continue;
+				String process = statement.child(0).value, name = statement.child(1).value;
+				List<String> keys = new ArrayList<>();
+				boolean used = false;
+				for (int j = 0; j < block.children.size(); j++) {
+					if (j == i) continue;
+					String key = function.key(block.children.get(j));
+					if (j > i) {
+						String replaced = key.replaceAll("(?<![A-Za-z0-9_:])" + java.util.regex.Pattern.quote(name) + "(?![A-Za-z0-9_?!:])", java.util.regex.Matcher.quoteReplacement(process));
+						used |= !replaced.equals(key);
+						key = replaced;
+					}
+					keys.add(key);
+				}
+				if (used) found.putIfAbsent(String.join(" ; ", keys), statement);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Add type declarations and contracts
+
+	/** a type declared in a module that a spec now names in place of the type it declares, i.e., @type color :: {red :: integer, ..} */
+	private static void detectTypeDeclarations(UMLClassBaseDiff classDiff, Module module1, Module module2, List<Refactoring> refactorings) {
+		Map<String, ElixirNode> types1 = new LinkedHashMap<>(), types2 = new LinkedHashMap<>();
+		for (Module module : List.of(module1, module2)) {
+			for (ElixirNode statement : module.statements()) {
+				if (statement.kind != Kind.ATTRIBUTE || !Set.of("type", "typep", "opaque").contains(statement.value) || statement.child(0) == null
+						|| !statement.child(0).isBinary("::")) continue;
+				ElixirNode name = statement.child(0).child(0);
+				if (name.kind == Kind.VAR || name.kind == Kind.CALL && name.children.isEmpty()) (module == module1 ? types1 : types2).putIfAbsent(name.value, statement);
+			}
+		}
+		Map<String, ElixirNode> specifications1 = specifications(module1), specifications2 = specifications(module2);
+		for (Map.Entry<String, ElixirNode> type : types2.entrySet()) {
+			if (types1.containsKey(type.getKey())) continue;
+			//the declared type, without the names of its elements, i.e., {integer, integer, integer}
+			String declared = layout(module2.text(type.getValue().child(0).child(1))).replaceAll("(?<![A-Za-z0-9_])[a-z_][A-Za-z0-9_]* ::\\s*", "");
+			for (Map.Entry<String, ElixirNode> specification : specifications2.entrySet()) {
+				ElixirNode before = specifications1.get(specification.getKey());
+				if (before == null) continue;
+				String text1 = layout(module1.text(before)), text2 = layout(module2.text(specification.getValue()));
+				String expanded = text2.replaceAll("(?<![A-Za-z0-9_.:@])" + java.util.regex.Pattern.quote(type.getKey()) + "(\\(\\))?(?![A-Za-z0-9_?!(])", java.util.regex.Matcher.quoteReplacement(declared));
+				if (!expanded.equals(text2) && expanded.equals(text1)) {
+					refactorings.add(new ElixirCatalogModuleRefactoring(RefactoringType.ADD_TYPE_DECLARATION, module1.text(before).replaceAll("\\s+", " ").strip(),
+							module2.text(type.getValue()).replaceAll("\\s+", " ").strip(), moduleLocation(module1, classDiff.getOriginalClass(), before.start, before.end),
+							moduleLocation(module2, classDiff.getNextClass(), type.getValue().start, type.getValue().end), classDiff.getOriginalClass(), classDiff.getNextClass()));
+					break;
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Behaviour extraction, Behaviour inlining
+
+	private static gr.uom.java.xmi.UMLClass umlClass(UMLModel model, String name) {
+		for (gr.uom.java.xmi.UMLClass umlClass : model.getClassList()) {
+			if (umlClass.getName().equals(name)) return umlClass;
+		}
+		return null;
+	}
+
+	/** the module of a class of a model, if it is Elixir code */
+	private static Module module(UMLModel model, String name) {
+		gr.uom.java.xmi.UMLClass umlClass = umlClass(model, name);
+		if (umlClass == null) return null;
+		String content = model.getElixirSourceMap().get(umlClass.getLocationInfo().getFilePath());
+		return content == null ? null : module(umlClass, content);
+	}
+
+	/** an attribute of a module, i.e., @behaviour Foo or @callback math_operation(a :: any(), b :: any()) :: .. for a name/arity */
+	private static ElixirNode attribute(Module module, String attribute, String value) {
+		for (ElixirNode statement : module.statements()) {
+			if (statement.kind != Kind.ATTRIBUTE || !attribute.equals(statement.value) || statement.child(0) == null) continue;
+			ElixirNode child = statement.child(0);
+			if (attribute.equals("behaviour") && child.kind == Kind.ALIAS && (child.value.equals(value) || value.endsWith("." + child.value))) return statement;
+			if (attribute.equals("callback") && value.equals(specification(child))) return statement;
+		}
+		return null;
+	}
+
+	/**
+	 * the functions moved from a module to one that implements it as a behaviour, which now declares them as callbacks (extraction),
+	 * and the reverse (inlining)
+	 */
+	public static List<Refactoring> detectBehaviours(List<Refactoring> refactorings, UMLModel parentModel, UMLModel childModel) {
+		List<Refactoring> found = new ArrayList<>();
+		if (parentModel == null || childModel == null || parentModel.getElixirSourceMap().isEmpty() || childModel.getElixirSourceMap().isEmpty()) return found;
+		for (Refactoring refactoring : refactorings) {
+			if (!(refactoring instanceof MoveOperationRefactoring move) || move.getRefactoringType() != RefactoringType.MOVE_OPERATION) continue;
+			if (!(move.getOriginalOperation() instanceof UMLOperation original) || !(move.getMovedOperation() instanceof UMLOperation moved)) continue;
+			String from = original.getClassName(), to = moved.getClassName();
+			String content1 = parentModel.getElixirSourceMap().get(original.getLocationInfo().getFilePath());
+			String content2 = childModel.getElixirSourceMap().get(moved.getLocationInfo().getFilePath());
+			if (content1 == null || content2 == null) continue;
+			String name = original.getName() + "/" + original.getParameters().stream().filter(p -> !"return".equals(p.getKind())).count();
+			Function function1 = new Function(original, content1), function2 = new Function(moved, content2);
+			ElixirNode clause1 = clauses(function1).isEmpty() ? null : clauses(function1).get(0);
+			ElixirNode clause2 = clauses(function2).isEmpty() ? null : clauses(function2).get(0);
+			if (clause1 == null || clause2 == null) continue;
+			//extraction: the module the function left declares it as a callback, and the module it went to implements that behaviour
+			Module behaviour2 = module(childModel, from), implementation2 = module(childModel, to);
+			if (behaviour2 != null && implementation2 != null && attribute(implementation2, "behaviour", from) != null) {
+				ElixirNode callback = attribute(behaviour2, "callback", name);
+				if (callback != null) {
+					found.add(new ElixirCatalogRefactoring(RefactoringType.EXTRACT_BEHAVIOUR, describe(function1, clause1), behaviour2.text(callback).replaceAll("\\s+", " ").strip(),
+							location(function1, clause1), moduleLocation(behaviour2, umlClass(childModel, from), callback.start, callback.end), original, moved));
+					continue;
+				}
+			}
+			//inlining: the function leaves a module that implemented the behaviour of the module it goes to, which declared it as a callback
+			Module implementation1 = module(parentModel, from), behaviour1 = module(parentModel, to);
+			if (implementation1 != null && behaviour1 != null && attribute(implementation1, "behaviour", to) != null) {
+				ElixirNode callback = attribute(behaviour1, "callback", name);
+				if (callback != null) {
+					found.add(new ElixirCatalogRefactoring(RefactoringType.INLINE_BEHAVIOUR, behaviour1.text(callback).replaceAll("\\s+", " ").strip(), describe(function2, clause2),
+							moduleLocation(behaviour1, umlClass(parentModel, to), callback.start, callback.end), location(function2, clause2), original, moved));
+				}
+			}
+		}
+		return found;
 	}
 }
