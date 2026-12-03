@@ -15,6 +15,11 @@ public class LangCaseStatement extends LangStatement {
     private LangASTNode pattern;
     private LangASTNode guard;
     private LangBlock body;
+    /**
+     * The statements of an Elixir clause, which follow the case label like the statements of a case in a Java switch,
+     * so that they are mapped one by one, instead of as a part of the case, i.e., the body of {:ok, user} -> ... in a case.
+     */
+    private LangBlock clauseBody;
 
     public LangCaseStatement(PositionInfo positionInfo, LangASTNode pattern, LangBlock body) {
         super(NodeTypeEnum.CASE_STATEMENT, positionInfo);
@@ -79,5 +84,16 @@ public class LangCaseStatement extends LangStatement {
                 "pattern=" + pattern +
                 ", body=" + body +
                 '}';
+    }
+
+    public LangBlock getClauseBody() {
+        return clauseBody;
+    }
+
+    public void setClauseBody(LangBlock clauseBody) {
+        this.clauseBody = clauseBody;
+        if (clauseBody != null) {
+            addChild(clauseBody);
+        }
     }
 }

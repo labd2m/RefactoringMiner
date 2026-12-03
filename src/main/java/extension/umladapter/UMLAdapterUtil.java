@@ -215,6 +215,12 @@ public class UMLAdapterUtil {
         if (baseFileName.endsWith(".py")) {
             baseFileName = baseFileName.substring(0, baseFileName.length() - 3);
         }
+        else if (baseFileName.endsWith(".exs")) {
+            baseFileName = baseFileName.substring(0, baseFileName.length() - 4);
+        }
+        else if (baseFileName.endsWith(".ex")) {
+            baseFileName = baseFileName.substring(0, baseFileName.length() - 3);
+        }
 
         return packageName.isEmpty() ?
                 baseFileName/* + "_module"*/ :

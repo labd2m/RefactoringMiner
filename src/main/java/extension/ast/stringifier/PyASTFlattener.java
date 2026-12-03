@@ -621,7 +621,10 @@ public class PyASTFlattener implements LangASTFlattener {
             langCaseStatement.getPattern().accept(this);
         }
         builder.append(":");
-        langCaseStatement.getBody().accept(this);
+        //the case of an Elixir clause has no body, as its statements follow it like in a Java switch
+        if (langCaseStatement.getBody() != null) {
+            langCaseStatement.getBody().accept(this);
+        }
     }
 
     @Override

@@ -8,14 +8,22 @@ import java.util.Arrays;
 public enum LangSupportedEnum {
 
     PYTHON("py", "python"),
-    CSHARP("cs", "csharp");
+    CSHARP("cs", "csharp"),
+    ELIXIR("ex", "elixir", "exs");
 
     private final String fileExtension;
     private final String langName;
+    //other extensions of the files of the language, i.e., exs for Elixir scripts
+    private final String[] otherFileExtensions;
 
-    LangSupportedEnum(String fileExtension, String langName) {
+    LangSupportedEnum(String fileExtension, String langName, String... otherFileExtensions) {
         this.fileExtension = fileExtension;
         this.langName = langName;
+        this.otherFileExtensions = otherFileExtensions;
+    }
+
+    private boolean hasFileExtension(String extension) {
+        return fileExtension.equals(extension) || Arrays.asList(otherFileExtensions).contains(extension);
     }
 
     public String getFileExtension() {
@@ -29,7 +37,7 @@ public enum LangSupportedEnum {
     public static LangSupportedEnum fromFileExtension(String extension) {
         String cleanExt = extension.startsWith(".") ? extension.substring(1) : extension;
         return Arrays.stream(values())
-                .filter(lang -> lang.fileExtension.equals(cleanExt))
+                .filter(lang -> lang.hasFileExtension(cleanExt))
                 .findFirst()
                 .orElse(null);
     }
