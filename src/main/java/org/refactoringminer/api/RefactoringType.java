@@ -140,7 +140,17 @@ public enum RefactoringType {
 	TRANSFORM_TO_LIST_COMPREHENSION("Transform To List Comprehension", "Transform To List Comprehension (.+) to (.+) in method (.+) from class (.+)"),
 	NESTED_LIST_FUNCTIONS_TO_COMPREHENSION("Nested List Functions To Comprehension", "Nested List Functions To Comprehension (.+) to (.+) in method (.+) from class (.+)"),
 	SIMPLIFY_LIST_COMPREHENSION("List Comprehension Simplification", "List Comprehension Simplification (.+) to (.+) in method (.+) from class (.+)"),
-	EXPAND_ALIAS("Alias Expansion", "Alias Expansion (.+) to (.+) in class (.+)");
+	EXPAND_ALIAS("Alias Expansion", "Alias Expansion (.+) to (.+) in class (.+)"),
+	MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING("Move With Clauses Without Pattern Matching", "Move With Clauses Without Pattern Matching (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH("Remove Redundant Last Clause In With", "Remove Redundant Last Clause In With (.+) to (.+) in method (.+) from class (.+)"),
+	MOVE_EXPRESSION_OUT_OF_CASE("Move Expression Out Of Case", "Move Expression Out Of Case (.+) to (.+) in method (.+) from class (.+)"),
+	ELIMINATE_SINGLE_BRANCH("Eliminate Single Branch", "Eliminate Single Branch (.+) to (.+) in method (.+) from class (.+)"),
+	REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS("Replace Nested Conditional In Case With Guards", "Replace Nested Conditional In Case With Guards (.+) to (.+) in method (.+) from class (.+)"),
+	TRANSFORM_LIST_APPENDS_AND_SUBTRACTS("Transform List Appends And Subtracts", "Transform List Appends And Subtracts (.+) to (.+) in method (.+) from class (.+)"),
+	IMPROVE_LIST_APPENDING_PERFORMANCE("Improve List Appending Performance", "Improve List Appending Performance (.+) to (.+) in method (.+) from class (.+)"),
+	REPLACE_PIPELINE_WITH_FUNCTION("Replace Pipeline With Function", "Replace Pipeline With Function (.+) to (.+) in method (.+) from class (.+)"),
+	REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION("Replace Meta With Normal Function Application", "Replace Meta With Normal Function Application (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_UNNECESSARY_LENGTH("Remove Unnecessary Length", "Remove Unnecessary Length (.+) to (.+) in method (.+) from class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -274,7 +284,17 @@ public enum RefactoringType {
 		TRANSFORM_TO_LIST_COMPREHENSION,
 		NESTED_LIST_FUNCTIONS_TO_COMPREHENSION,
 		SIMPLIFY_LIST_COMPREHENSION,
-		EXPAND_ALIAS
+		EXPAND_ALIAS,
+		MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING,
+		REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH,
+		MOVE_EXPRESSION_OUT_OF_CASE,
+		ELIMINATE_SINGLE_BRANCH,
+		REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS,
+		TRANSFORM_LIST_APPENDS_AND_SUBTRACTS,
+		IMPROVE_LIST_APPENDING_PERFORMANCE,
+		REPLACE_PIPELINE_WITH_FUNCTION,
+		REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION,
+		REMOVE_UNNECESSARY_LENGTH
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {

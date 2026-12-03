@@ -508,7 +508,8 @@ public class ElixirASTBuilder {
                     }
                 }
             }
-            if (parameterName == null) parameterName = "arg" + (i + 1);
+            //no clause names the parameter, i.e., def kind(0) and def kind(_): a synthetic name, which a Rename Parameter does not report
+            if (parameterName == null) parameterName = syntheticParameterName(i);
             LangASTNode defaultValue = null;
             if (chosen.isBinary("\\\\")) {
                 defaultValue = toExpression(chosen.child(1));
@@ -566,6 +567,15 @@ public class ElixirASTBuilder {
         }
         method.setBody(body);
         return method;
+    }
+
+    /** the name of a parameter that no clause names, i.e., __arg1__ for the first parameter of def kind(0) and def kind(_) */
+    public static String syntheticParameterName(int index) {
+        return "__arg" + (index + 1) + "__";
+    }
+
+    public static boolean isSyntheticParameterName(String name) {
+        return name != null && name.matches("__arg\\d+__");
     }
 
     private LangTupleLiteral tuple(List<LangASTNode> elements, int start, int end) {

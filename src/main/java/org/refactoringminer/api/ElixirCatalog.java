@@ -33,6 +33,16 @@ public class ElixirCatalog {
 		NAMES.put(RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, "Transform to list comprehension");
 		NAMES.put(RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION, "Nested list functions to comprehension");
 		NAMES.put(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "List comprehension simplifications");
+		NAMES.put(RefactoringType.MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING, "Moving \"with\" clauses without pattern matching");
+		NAMES.put(RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, "Remove redundant last clause in \"with\"");
+		NAMES.put(RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, "Move expression out of case");
+		NAMES.put(RefactoringType.ELIMINATE_SINGLE_BRANCH, "Eliminate single branch");
+		NAMES.put(RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, "Replace a nested conditional in a \"case\" statement with guards");
+		NAMES.put(RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS, "Transforming list appends and subtracts");
+		NAMES.put(RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, "Improving list appending performance");
+		NAMES.put(RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, "Replace pipeline with a function");
+		NAMES.put(RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, "From meta to normal function application");
+		NAMES.put(RefactoringType.REMOVE_UNNECESSARY_LENGTH, "Remove unnecessary calls to length/1");
 		//the refactorings of the catalog that are detected with a type shared with the other languages
 		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
 		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");

@@ -59,6 +59,18 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Transform To List Comprehension | `Enum.map(list, &(&1 * &1))` | `for x <- list, do: x * x` |
 | Nested List Functions To Comprehension | `Enum.filter(list, p) \|> Enum.map(f)` | `for x <- list, p(x), do: f(x)` |
 | List Comprehension Simplification | `for x <- list, do: x * x` | `Enum.map(list, &(&1 * &1))` |
+| Move With Clauses Without Pattern Matching | `with ref = make_ref(), {:ok, u} <- create(ref), log(u) do u end` | `ref = make_ref()` and `with {:ok, u} <- create(ref) do log(u); u end` |
+| Remove Redundant Last Clause In With | `with {:ok, a} <- f(), {:ok, b} <- g(a) do {:ok, b} end` | `with {:ok, a} <- f() do g(a) end` |
+| Move Expression Out Of Case | `case c do a -> v = x; h(v); b -> v = y; h(v) end` | `v = case c do a -> x; b -> y end` and `h(v)` |
+| Eliminate Single Branch | `case value do {:ok, v} -> f(v) end` | `{:ok, v} = value` and `f(v)` |
+| Replace Nested Conditional In Case With Guards | `{:ok, d} -> if c, do: f(d), else: d` | `{:ok, d} when c -> f(d)` and `{:ok, d} -> d` |
+| Transform List Appends And Subtracts | `Enum.concat(a, b)`, `Enum.reject(a, &Enum.member?(b, &1))` | `a ++ b`, `a -- b` |
+| Improve List Appending Performance | `list ++ [x]` | `[x] ++ list` |
+| Replace Pipeline With Function | `list \|> Enum.filter(f) \|> Enum.count()`, `map \|> join`, `map \|> into`, `utc_now() \|> truncate(p)` | `Enum.count(list, f)`, `Enum.map_join`, `Enum.into/3`, `utc_now(p)` |
+| Replace Meta With Normal Function Application | `apply(Enum, :sort, [list])` | `Enum.sort(list)` |
+| Remove Unnecessary Length | `def f(list) when length(list) == 0` | `def f([])` (and `[_ \| _]` for `!= 0`) |
+
+A parameter that no clause of a function names, i.e., the first parameter of `def kind(0)` and `def kind(_)`, has a synthetic name (`__arg1__`), and a Rename Parameter to or from it is not reported, since no identifier was renamed.
 
 In the JSON output (and in the descriptions of the MCP server), a refactoring of Elixir code also has its name in the catalog, in a `catalogName` field and at the end of its description, i.e., `"catalogName": "Extract constant"` and `Extract Attribute pi in class Circle (Elixir catalog: Extract constant)`. The refactorings of the catalog that RefactoringMiner detects with a type shared with the other languages are named after the catalog too:
 
