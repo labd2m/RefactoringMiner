@@ -28,7 +28,7 @@ public class ElixirLexer {
     };
     //the operators that can be written as atoms, i.e., :+ in Kernel.apply(Kernel, :+, [1, 2])
     private static final String[] ATOM_OPERATORS = {
-            "<<>>", "%{}", "{}", "..//", "...", "~>>", "<<~", "<~>", "<|>", "~~~", "===", "!==", "<<<", ">>>", "|||", "&&&", "^^^", "~~~", "<>", "++", "--", "**", "==", "!=",
+            "<<>>", "%{}", "{}", "..//", "...", "~>>", "<<~", "<~>", "<|>", "~~~", "===", "!==", "<<<", ">>>", "|||", "&&&", "^^^", "~~~", "+++", "---", "<>", "++", "--", "**", "==", "!=",
             "<=", ">=", "=~", "&&", "||", "|>", "~>", "<~", "..", "::", "->", "<-", "\\\\", "//",
             "+", "-", "*", "/", "<", ">", "!", "^", "&", "|", "=", ".", "@", "%"
     };
@@ -248,13 +248,24 @@ public class ElixirLexer {
             //valid?== is valid? == (the != operator would be valid !=)
             pos++;
         }
+        //a keyword key of a node name, i.e., a@host: peer
+        if (!alias && peek(0) == '@') {
+            int end = pos;
+            while (end < src.length() && (isIdentPart(src.charAt(end)) || src.charAt(end) == '@')) end++;
+            if (end < src.length() - 1 && src.charAt(end) == ':' && Character.isWhitespace(src.charAt(end + 1))) {
+                pos = end + 1;
+                return new ElixirToken(Type.KW_IDENT, src.substring(start, end), start, pos, space);
+            }
+        }
         String text = src.substring(start, pos);
         //a keyword key, i.e., do: or name:, but not the type operator ::
         if (peek(0) == ':' && peek(1) != ':' && (Character.isWhitespace(peek(1)) || peek(1) == '\0')) {
             pos++;
             return new ElixirToken(Type.KW_IDENT, text, start, pos, space);
         }
-        if (!alias) {
+        //a field or function named as a reserved word, i.e., parameter.in, but not the range 1..in
+        boolean afterDot = start > 0 && src.charAt(start - 1) == '.' && (start < 2 || src.charAt(start - 2) != '.');
+        if (!alias && !afterDot) {
             if (KEYWORDS.contains(text)) {
                 return new ElixirToken(Type.KEYWORD, text, start, pos, space);
             }
@@ -296,7 +307,7 @@ public class ElixirLexer {
                 pos += 2;
                 continue;
             }
-            if (src.startsWith(terminator, pos)) {
+            if (src.startsWith(terminator, pos) && (!heredoc || atLineStart(pos))) {
                 break;
             }
             if (interpolate && c == '#' && peek(1) == '{') {
@@ -323,6 +334,21 @@ public class ElixirLexer {
         return token;
     }
 
+    /** whether only spaces come before a position on its line, as before the """ that ends a heredoc */
+    private boolean atLineStart(int position) {
+        for (int i = position - 1; i >= 0 && src.charAt(i) != '\n'; i--) {
+            if (src.charAt(i) != ' ' && src.charAt(i) != '\t') return false;
+        }
+        return true;
+    }
+
+    /** the position of the """ (or ''') that ends a heredoc: at the start of a line, not inside one, i.e., not the \""" of ~S"""..\"""..""" */
+    private int heredocEnd(String terminator, int from) {
+        int end = src.indexOf(terminator, from);
+        while (end >= 0 && !atLineStart(end)) end = src.indexOf(terminator, end + 1);
+        return end;
+    }
+
     private ElixirToken lexSigil(boolean space) {
         int start = pos;
         pos++; // ~
@@ -336,7 +362,7 @@ public class ElixirLexer {
         if (startsWith("\"\"\"") || startsWith("'''")) {
             String terminator = src.substring(pos, pos + 3);
             pos += 3;
-            int end = src.indexOf(terminator, pos);
+            int end = heredocEnd(terminator, pos);
             pos = end < 0 ? src.length() : end + 3;
         }
         else if (pos < src.length()) {

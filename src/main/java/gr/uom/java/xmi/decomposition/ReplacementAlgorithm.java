@@ -8363,6 +8363,13 @@ public class ReplacementAlgorithm {
 		UMLOperationBodyMapper parentMapper = operationBodyMapper.getParentMapper();
 		String statementWithoutAnonymous1 = statementWithoutAnonymous(statement1, anonymousClassDeclaration1, container1);
 		String statementWithoutAnonymous2 = statementWithoutAnonymous(statement2, anonymousClassDeclaration2, container2);
+		//the text of an anonymous function of a language with a Lang AST, i.e., Elixir, may not occur in the text of its statement as it is
+		if(statementWithoutAnonymous1 == null) {
+			statementWithoutAnonymous1 = statement1.getString();
+		}
+		if(statementWithoutAnonymous2 == null) {
+			statementWithoutAnonymous2 = statement2.getString();
+		}
 		if(operationBodyMapper.anonymousClassMatchedByParentMapper(anonymousClassDeclaration1, anonymousClassDeclaration2)) {
 			return replacementAdded;
 		}

@@ -716,6 +716,18 @@ public class ElixirParser {
             else if (first.isOp("@")) {
                 name = parseAttribute(true);
             }
+            else if (first.isOp("^") && peek(1).type == Type.IDENT) {
+                //a struct name matched against a variable, i.e., %^type{} in a pattern
+                next();
+                ElixirToken variable = next();
+                name = new ElixirNode(Kind.UNARY, "^", first.start, variable.end);
+                name.children.add(new ElixirNode(Kind.VAR, variable.text, variable.start, variable.end));
+            }
+            else if (first.type == Type.ATOM) {
+                //a struct name written as an atom, i.e., %:"Elixir.User"{}
+                next();
+                name = new ElixirNode(Kind.ATOM, first.text, first.start, first.end);
+            }
             else {
                 error("expected a struct name after %");
                 name = new ElixirNode(Kind.ERROR, "%", percent.start, percent.end);

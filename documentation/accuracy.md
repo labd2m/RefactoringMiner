@@ -419,8 +419,81 @@ As of **November 13, 2026** the precision and recall of RefactoringMiner on this
 |Replace Conditional With Ternary| 3  |  0  |  0  | 1.000  | 1.000|
 
 ## Elixir
-There is no Elixir benchmark yet, so the precision and recall of the Elixir support are not known.
+There is no Elixir benchmark with an oracle yet, so the recall of the Elixir support is not known, and its precision is known only for the refactoring types of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) that are new in RefactoringMiner.
 The Elixir support is an initial version, developed by [Lucas Vegi](https://github.com/lucasvegi) with Claude, and its detections still need a systematic manual validation.
-So far:
-* each refactoring of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) that RefactoringMiner covers is detected on its example in the catalog, and not detected on code that changes in another way ([TestElixirCatalogRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings.java));
-* the refactorings detected on about 400 commits each of [Phoenix](https://github.com/phoenixframework/phoenix) and [Ecto](https://github.com/elixir-ecto/ecto), and candidate commits for the catalog refactorings, were checked by hand while each group of refactorings was implemented.
+
+Each refactoring of the catalog that RefactoringMiner covers is detected on its example in the catalog, and not detected on code that changes in another way ([TestElixirCatalogRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings.java)).
+
+### Detections on the 10 most popular Elixir repositories
+**Properties**: the last 1000 commits of the default branch of the 10 Elixir repositories with the most stars on GitHub on December 3, 2026 (without [h4cc/awesome-elixir](https://github.com/h4cc/awesome-elixir), a list of links), without merge commits
+
+**Files**: [repos.csv](elixir-benchmark/repos.csv), [by_type.csv](elixir-benchmark/by_type.csv) and [manual_check.csv](elixir-benchmark/manual_check.csv); to run it again, [run.sh](elixir-benchmark/run.sh) and [ElixirRunner.java](elixir-benchmark/ElixirRunner.java)
+
+For each commit, RefactoringMiner 3.3.0 was given the Elixir files (`.ex` and `.exs`) that the commit changed, before and after, with a limit of 5 minutes for each commit, which no commit reached. On Phoenix, this gives the same Elixir refactorings as the command line with all the files (487 against 486, one more Move Source Folder of a folder that holds only Elixir files), and it avoids the compiled JavaScript bundles that stopped the analysis of some commits of Phoenix LiveView. As of **December 3, 2026**, RefactoringMiner detected **14,093** refactorings in Elixir files, in **8,670** commits, and no commit failed:
+
+| Repository | Stars | Commits | With refactorings | Refactorings | New catalog types | Move Code |
+|:-----------|------:|--------:|------------------:|-------------:|------------------:|----------:|
+|[anoma/anoma](https://github.com/anoma/anoma)|33,509|635|178|1,128|445|1|
+|[plausible/analytics](https://github.com/plausible/analytics)|29,995|999|326|5,589|33|2,701|
+|[openai/symphony](https://github.com/openai/symphony)|28,276|46|18|254|2|1|
+|[elixir-lang/elixir](https://github.com/elixir-lang/elixir)|26,834|999|318|1,506|27|28|
+|[phoenixframework/phoenix](https://github.com/phoenixframework/phoenix)|23,308|996|93|488|1|57|
+|[teslamate-org/teslamate](https://github.com/teslamate-org/teslamate)|9,353|999|65|455|5|3|
+|[firezone/firezone](https://github.com/firezone/firezone)|9,214|999|175|1,347|17|18|
+|[supabase/realtime](https://github.com/supabase/realtime)|7,698|999|234|1,952|24|5|
+|[phoenixframework/phoenix_live_view](https://github.com/phoenixframework/phoenix_live_view)|6,840|999|102|545|7|5|
+|[elixir-ecto/ecto](https://github.com/elixir-ecto/ecto)|6,508|999|216|829|17|8|
+|**Total**| |8,670|1,725|14,093|578|2,827|
+
+openai/symphony has only 46 commits, and the last 1000 commits of anoma/anoma hold 365 merge commits, which are skipped.
+
+The most detected refactoring types, with their name in the catalog where it has one:
+
+| Refactoring Type | Name in the catalog | Detections | Repositories |
+|:-----------------|:--------------------|-----------:|-------------:|
+|Move Code||2,827|10|
+|Rename Method|Rename an identifier|1,887|10|
+|Extract Method|Extract function|1,056|10|
+|Add Parameter|Add or remove a parameter|966|10|
+|Rename Variable|Rename an identifier|891|10|
+|Extract Variable|Extract expressions|809|10|
+|Rename Parameter|Rename an identifier|771|10|
+|Move Method|Moving a definition|692|10|
+|Remove Parameter|Add or remove a parameter|534|10|
+|Add Function Specification|Typing parameters and return values|499|9|
+|Change Return Type||427|8|
+|Extract And Move Method||360|10|
+|Inline Variable|Temporary variable elimination|274|10|
+|Change Method Access Modifier||253|10|
+|Parameterize Variable||230|10|
+
+Of the 57 refactoring types that are new for the catalog, 15 were detected at least once, in 578 detections, and nearly all of these are Add Function Specification. The other 42 catalog types were not detected: in real code these refactorings mostly come with other changes, and their detectors require the rest of the code to stay the same.
+
+### Manual check of the new catalog types
+Every detection of the new catalog types was checked by hand: those of Add Function Specification by a script that looks for the new `@spec` in the diff of the commit, and the others by their description and, when in doubt, by the diff. The refactoring types that RefactoringMiner already had (Rename, Extract Method, Move Method, and others) were not checked.
+
+| Refactoring Type | Detections | Correct | Debatable | Wrong | Note |
+|:-----------------|-----------:|--------:|----------:|------:|:-----|
+|**Total**|578|554|24|0|precision 0.958, counting the debatable ones as wrong|
+|Add Function Specification|499|485|14|0|14 debatable: functions with default arguments that already had a @spec for a smaller arity|
+|Introduce Overloading|32|23|9|0|9 debatable: private helper functions with an accumulator|
+|Remove Single Pipe|11|11|0|0||
+|Alias Expansion|9|9|0|0||
+|Replace Pipeline With Function|8|8|0|0||
+|Replace Function Call With Raw Value In Pipeline Start|5|5|0|0||
+|Move With Clauses Without Pattern Matching|4|4|0|0||
+|Eliminate Struct Field Access|2|2|0|0||
+|Introduce Import|2|2|0|0||
+|Remove Import|1|1|0|0||
+|Group Parameters In Tuple|1|1|0|0||
+|Transform Nested If Into Cond|1|1|0|0||
+|Turn Anonymous Into Local Function|1|1|0|0||
+|Add Tag To Messages|1|1|0|0||
+|Pipeline Using With|1|0|1|0|debatable: the with also adds a check (evaluator when is_pid), so the behavior changes|
+
+What to read with care:
+* The numbers count detections, not confirmed refactorings, except for the new catalog types above.
+* Nearly all the Move Code of plausible/analytics comes from two commits that copy whole test files to "legacy" versions and rewrite the originals. RefactoringMiner sees the old tests going to the copies, which is debatable as a refactoring and inflates this type.
+* Add Function Specification leads because anoma/anoma typed its code in several commits, i.e., "Add return types to all the functions in ENock".
+
+A first run of this benchmark found 5 wrong detections of the new catalog types (4 Introduce Overloading of an arity that a default argument already defined, and 1 Introduce Duplicate Definition of `_ = render(lv)`, a call for its side effects), 67 commits that failed with a NullPointerException in the mappers, and Elixir syntax that the parser did not read (a struct name such as `%^type{}`, the atoms `:+++` and `:---`, a field named `in`, keys such as `a@host:`, and a `\"""` inside a heredoc). The parser errors also made a whole file of Phoenix LiveView a generic module of its file, and so 79 false refactorings in two small commits. All of them are fixed in the results above. Of the 5,251 Elixir files of these repositories, 7, all in elixir-lang/elixir, still do not parse, for syntax found only in the tests of its tokenizer and in the definition of `@` in `Kernel`.
