@@ -1,0 +1,16 @@
+type,detections,how_checked,correct,debatable,wrong,note
+Add Function Specification,499,script on the diff,485,14,0,14 debatable: functions with default arguments that already had a @spec for a smaller arity
+Introduce Overloading,32,by its description,23,9,0,9 debatable: private helper functions with an accumulator
+Remove Single Pipe,11,by its description,11,0,0,
+Alias Expansion,9,by its description,9,0,0,
+Replace Pipeline With Function,8,by its description,8,0,0,
+Replace Function Call With Raw Value In Pipeline Start,5,by its description,5,0,0,
+Move With Clauses Without Pattern Matching,4,diff read,4,0,0,
+Eliminate Struct Field Access,2,by its description,2,0,0,
+Introduce Import,2,by its description,2,0,0,
+Remove Import,1,by its description,1,0,0,
+Group Parameters In Tuple,1,by its description,1,0,0,
+Transform Nested If Into Cond,1,diff read,1,0,0,
+Turn Anonymous Into Local Function,1,by its description,1,0,0,
+Add Tag To Messages,1,diff read,1,0,0,
+Pipeline Using With,1,diff read,0,1,0,"debatable: the with also adds a check (evaluator when is_pid), so the behavior changes"

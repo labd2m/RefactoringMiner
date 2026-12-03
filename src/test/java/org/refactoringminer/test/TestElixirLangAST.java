@@ -164,4 +164,32 @@ public class TestElixirLangAST {
 	private static List<LangAnnotation> annotations(LangMethodDeclaration method) {
 		return method.getChildren().stream().filter(LangAnnotation.class::isInstance).map(LangAnnotation.class::cast).toList();
 	}
+
+	/** syntax that failed to parse in the benchmark of the 10 most popular Elixir repositories */
+	@Test
+	public void testSyntaxFromPopularRepositories() {
+		String code = """
+				defmodule Syntax do
+				  def pinned_struct(type, age), do: match?(%^type{age: ^age}, %User{age: age})
+				  def atom_struct, do: %:"Elixir.User"{age: 0}
+				  def operator_atoms, do: [:--, :---, :+++, :%]
+				  def reserved_field(parameter), do: Enum.filter(parameter, &(&1.in == :query))
+				  def node_names(peer), do: %{a@host: peer}
+
+				  def script do
+				    ~S\"""
+				    -args_file ""!REL_VSN_DIR!\\vm.args\\\"""
+				    if %ERRORLEVEL% EQU 0 (
+				    \"""
+				  end
+				end
+				""";
+		ElixirParser parser = new ElixirParser(code);
+		parser.parseFile();
+		assertTrue(parser.getErrors().isEmpty(), parser.getErrors().toString());
+		LangCompilationUnit unit = ElixirASTBuilder.parse(code);
+		LangTypeDeclaration module = unit.getTypes().get(0);
+		assertEquals(List.of("pinned_struct", "atom_struct", "operator_atoms", "reserved_field", "node_names", "script"),
+				module.getMethods().stream().map(LangMethodDeclaration::getName).toList());
+	}
 }

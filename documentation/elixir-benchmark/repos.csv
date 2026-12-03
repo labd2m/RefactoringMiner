@@ -1,0 +1,11 @@
+repository,stars,commits_analyzed,merges_skipped,commits_with_errors,commits_with_refactorings,refactorings,catalog_new_types,move_code
+anoma/anoma,33509,635,365,0,178,1128,445,1
+plausible/analytics,29995,999,1,0,326,5589,33,2701
+openai/symphony,28276,46,1,0,18,254,2,1
+elixir-lang/elixir,26834,999,1,0,318,1506,27,28
+phoenixframework/phoenix,23308,996,4,0,93,488,1,57
+teslamate-org/teslamate,9353,999,1,0,65,455,5,3
+firezone/firezone,9214,999,1,0,175,1347,17,18
+supabase/realtime,7698,999,1,0,234,1952,24,5
+phoenixframework/phoenix_live_view,6840,999,1,0,102,545,7,5
+elixir-ecto/ecto,6508,999,1,0,216,829,17,8

@@ -5410,7 +5410,9 @@ public abstract class UMLAbstractClassDiff {
 								replacement.getInvokedOperationBefore().matchesOperation(removedOperation, mapper.getContainer1(), this, modelDiff) &&
 								replacement.getInvokedOperationAfter().matchesOperation(addedOperation, mapper.getContainer2(), this, modelDiff)) {
 							boolean skip = false;
-							if(mapper.getOperation1().equalSignature(operationBodyMapper.getOperation1()) && mapper.getOperation2().equalSignature(operationBodyMapper.getOperation2())) {
+							//a mapper of an attribute, i.e., an Elixir module attribute, has no operations
+							if(mapper.getOperation1() != null && mapper.getOperation2() != null &&
+									mapper.getOperation1().equalSignature(operationBodyMapper.getOperation1()) && mapper.getOperation2().equalSignature(operationBodyMapper.getOperation2())) {
 								skip = true;
 							}
 							if(!skip) {

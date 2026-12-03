@@ -2106,4 +2106,48 @@ public class TestElixirCatalogRefactorings {
 	public void testBatch6ChangedCodeIsNotARefactoring() throws Exception {
 		assertNoCatalogRefactoring(detect(BATCH6_BEFORE, BATCH6_CHANGED));
 	}
+
+	// ---------------------------------------------------------------- false positives found on real repositories
+
+	/** from elixir-lang/elixir a934f2c: the arity of the new clause was already defined by the default argument */
+	@Test
+	public void testClauseForADefaultArgumentIsNotAnOverloading() throws Exception {
+		String before = """
+				defmodule IO.ANSI do
+				  def cursor_right(columns \\\\ 1) when is_integer(columns) and columns >= 1, do: "\\e[#{columns}C"
+				end
+				""";
+		String after = """
+				defmodule IO.ANSI do
+				  def cursor_right(), do: "\\e[1C"
+				  def cursor_right(columns) when is_integer(columns) and columns >= 1, do: "\\e[#{columns}C"
+				end
+				""";
+		assertNoCatalogRefactoring(detect(before, after));
+	}
+
+	/** from plausible/analytics a0ca451: a match with _ is for the side effects of its value */
+	@Test
+	public void testMatchWithUnderscoreIsNotADuplicateDefinition() throws Exception {
+		String before = """
+				defmodule FormTest do
+				  def check(lv) do
+				    html = render(lv)
+				    assert html =~ "Custom properties"
+				    submit(lv)
+				  end
+				end
+				""";
+		String after = """
+				defmodule FormTest do
+				  def check(lv) do
+				    html = render(lv)
+				    assert html =~ "Custom properties"
+				    _ = render(lv)
+				    submit(lv)
+				  end
+				end
+				""";
+		assertNoCatalogRefactoring(detect(before, after));
+	}
 }

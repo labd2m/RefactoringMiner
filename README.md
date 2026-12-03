@@ -16,7 +16,7 @@
 |<img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Typescript_logo_2020.svg" alt="TypeScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Create benchmark</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt ="JavaScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Validate precision/recall</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | ✅ | ✅ | <ul><li>- [x] Eclipse CDT Parser</li></ul> |
-|<img src="https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/main/public/downloads/logos/elixir-dark.svg" alt="Elixir" width="100" height="42"/> ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [x] 67 of the 82 refactorings of the <a href="https://github.com/lucasvegi/Elixir-Refactorings">Elixir catalog</a> (57 Elixir-specific types), 3 more partially</li><li>- [ ] Manual validation of the detections</li><li>- [ ] Create benchmark</li></ul> |
+|<img src="https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/main/public/downloads/logos/elixir-dark.svg" alt="Elixir" width="100" height="42"/> ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [x] 67 of the 82 refactorings of the <a href="https://github.com/lucasvegi/Elixir-Refactorings">Elixir catalog</a> (57 Elixir-specific types), 3 more partially</li><li>- [x] Detection on the last 1000 commits of the 10 most popular Elixir repositories, with the new catalog types checked by hand (<a href="documentation/accuracy.md#elixir">results</a>)</li><li>- [ ] Manual validation of the other detections</li><li>- [ ] Create benchmark</li></ul> |
 
 ### Cross-language diff scenarios supported by RefactoringMiner:
 | Languages | Case studies |
@@ -26,7 +26,7 @@
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> → <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | [alexbatalov/fallout2-ce@98c6acb](https://github.com/alexbatalov/fallout2-ce/commit/98c6acbf11c434dea899876d8d195acbc0e9b634)<br>[openpbs/openpbs@f2c5f68](https://github.com/openpbs/openpbs/commit/f2c5f6864cf264ce58d7d97ee948882e0058f4b3)|
 
 ### Elixir support:
-> **Status:** initial version, developed by [Lucas Vegi](https://github.com/lucasvegi) with Claude. Each covered refactoring is detected on its example in the catalog, and the detections on about 400 commits each of [Phoenix](https://github.com/phoenixframework/phoenix) and [Ecto](https://github.com/elixir-ecto/ecto) were checked by hand, but the detection still needs a systematic manual validation (there is no Elixir benchmark yet).
+> **Status:** initial version, developed by [Lucas Vegi](https://github.com/lucasvegi) with Claude. Each covered refactoring is detected on its example in the catalog, and the detections on about 400 commits each of [Phoenix](https://github.com/phoenixframework/phoenix) and [Ecto](https://github.com/elixir-ecto/ecto) were checked by hand, but the detection still needs a systematic manual validation (there is no Elixir benchmark with an oracle yet). On the last 1000 commits of the 10 most popular Elixir repositories, RefactoringMiner detects 14,093 refactorings in Elixir files, and 554 of the 578 detections of the new catalog types are correct by a manual check, with no wrong ones and 24 debatable ([results](documentation/accuracy.md#elixir)).
 
 RefactoringMiner detects refactorings and generates AST diffs for Elixir source files (`.ex` and `.exs`), using a hand-written lexer and Pratt parser (`extension.base.lang.elixir`) that builds the language-neutral Lang AST (`extension.ast.builder.elixir.ElixirASTBuilder`). The parser never fails on malformed input: it skips what it cannot parse and reports the syntax errors.
 
@@ -156,7 +156,7 @@ Table of Contents
       * [Python Benchmark](documentation/accuracy.md#python-benchmark)
 	  * [Kotlin Benchmark](documentation/accuracy.md#kotlin-benchmark)
       * [JavaScript Benchmark](documentation/accuracy.md#javascript-benchmark)
-      * [Elixir (no benchmark yet)](documentation/accuracy.md#elixir)
+      * [Elixir](documentation/accuracy.md#elixir)
    * [How to build RefactoringMiner](documentation/how-to.md#how-to-build-refactoringminer)
    * [How to test RefactoringMiner](documentation/how-to.md#how-to-test-refactoringminer)
    * [How to use RefactoringMiner as a maven dependency](documentation/how-to.md#how-to-use-refactoringminer-as-a-maven-dependency)

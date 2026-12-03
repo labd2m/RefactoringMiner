@@ -1,0 +1,108 @@
+type,catalog_name,kind,detections,repositories
+Move Code,,"Shared, no catalog name",2827,10
+Rename Method,Rename an identifier,"Shared, catalog name",1887,10
+Extract Method,Extract function,"Shared, catalog name",1056,10
+Add Parameter,Add or remove a parameter,"Shared, catalog name",966,10
+Rename Variable,Rename an identifier,"Shared, catalog name",891,10
+Extract Variable,Extract expressions,"Shared, catalog name",809,10
+Rename Parameter,Rename an identifier,"Shared, catalog name",771,10
+Move Method,Moving a definition,"Shared, catalog name",692,10
+Remove Parameter,Add or remove a parameter,"Shared, catalog name",534,10
+Add Function Specification,Typing parameters and return values,Elixir catalog (new),499,9
+Change Return Type,,"Shared, no catalog name",427,8
+Extract And Move Method,,"Shared, no catalog name",360,10
+Inline Variable,Temporary variable elimination,"Shared, catalog name",274,10
+Change Method Access Modifier,,"Shared, no catalog name",253,10
+Parameterize Variable,,"Shared, no catalog name",230,10
+Localize Parameter,,"Shared, no catalog name",229,9
+Inline Method,Inline function,"Shared, catalog name",221,10
+Move And Rename Method,Moving a definition,"Shared, catalog name",163,10
+Add Method Annotation,,"Shared, no catalog name",130,9
+Move Attribute,,"Shared, no catalog name",86,7
+Move Class,Move file,"Shared, catalog name",85,7
+Extract Class,Splitting a large module,"Shared, catalog name",74,8
+Rename Attribute,Rename an identifier,"Shared, catalog name",73,9
+Rename Class,Rename an identifier,"Shared, catalog name",60,6
+Move And Rename Class,Rename an identifier,"Shared, catalog name",49,4
+Change Variable Type,,"Shared, no catalog name",48,5
+Move Source Folder,Move file,"Shared, catalog name",43,6
+Remove Method Annotation,,"Shared, no catalog name",41,5
+Introduce Overloading,Introduce overloading,Elixir catalog (new),32,8
+Modify Method Annotation,,"Shared, no catalog name",32,5
+Invert Condition,,"Shared, no catalog name",31,7
+Replace Variable With Attribute,,"Shared, no catalog name",21,6
+Replace Attribute With Variable,,"Shared, no catalog name",20,5
+Move And Inline Method,,"Shared, no catalog name",19,5
+Extract Attribute,Extract constant,"Shared, catalog name",18,5
+Reorder Parameter,Reorder parameter,"Shared, catalog name",13,7
+Replace Conditional With Ternary,,"Shared, no catalog name",12,5
+Remove Single Pipe,Remove single pipe,Elixir catalog (new),11,6
+Alias Expansion,Alias expansion,Elixir catalog (new),9,2
+Parameterize Attribute,,"Shared, no catalog name",9,5
+Merge Conditional,,"Shared, no catalog name",9,4
+Merge Variable,,"Shared, no catalog name",8,6
+Replace Pipeline With Function,Replace pipeline with a function,Elixir catalog (new),8,2
+Split Method,Splitting a definition,"Shared, catalog name",8,5
+Split Conditional,,"Shared, no catalog name",7,3
+Merge Method,Merging multiple definitions,"Shared, catalog name",6,3
+Move And Rename Attribute,,"Shared, no catalog name",5,3
+Split Parameter,,"Shared, no catalog name",5,4
+Replace Function Call With Raw Value In Pipeline Start,Replace function call with raw value in a pipeline start,Elixir catalog (new),5,3
+Move With Clauses Without Pattern Matching,"Moving ""with"" clauses without pattern matching",Elixir catalog (new),4,1
+Merge Parameter,,"Shared, no catalog name",3,3
+Remove Method Modifier,,"Shared, no catalog name",2,1
+Add Method Modifier,,"Shared, no catalog name",2,1
+Split Variable,,"Shared, no catalog name",2,2
+Eliminate Struct Field Access,Struct field access elimination,Elixir catalog (new),2,2
+Split Class,Splitting a large module,"Shared, catalog name",2,1
+Introduce Import,Introduce import,Elixir catalog (new),2,2
+Add Tag To Messages,Add a tag to messages,Elixir catalog (new),1,1
+Pipeline Using With,"Pipeline using ""with""",Elixir catalog (new),1,1
+Group Parameters In Tuple,Grouping parameters in tuple,Elixir catalog (new),1,1
+Replace Attribute,,"Shared, no catalog name",1,1
+Turn Anonymous Into Local Function,Turning anonymous into local functions,Elixir catalog (new),1,1
+Remove Import,Remove import attributes,Elixir catalog (new),1,1
+Rename Package,,"Shared, no catalog name",1,1
+Transform Nested If Into Cond,"Transform nested ""if"" statements into a ""cond""",Elixir catalog (new),1,1
+Add Type Declaration,Add type declarations and contracts,Elixir catalog (new),0,0
+Convert Closure,Closure conversion,Elixir catalog (new),0,0
+Default Value For Absent Key In Map,Default value for an absent key in a Map,Elixir catalog (new),0,0
+Define Map Subset,Defining a subset of a Map,Elixir catalog (new),0,0
+Eliminate Single Branch,Eliminate single branch,Elixir catalog (new),0,0
+Equality Guard To Pattern Matching,Equality guard to pattern matching,Elixir catalog (new),0,0
+Extract Behaviour,Behaviour extraction,Elixir catalog (new),0,0
+Function Clauses To Case Clauses,Function clauses to/from case clauses,Elixir catalog (new),0,0
+Guards To Conditionals,Converts guards to conditionals,Elixir catalog (new),0,0
+Improve List Appending Performance,Improving list appending performance,Elixir catalog (new),0,0
+Inline Behaviour,Behaviour inlining,Elixir catalog (new),0,0
+Inline Macro,Inline macro,Elixir catalog (new),0,0
+Introduce Duplicate Definition,Introduce a temporary duplicate definition,Elixir catalog (new),0,0
+Introduce Enum Map,Introduce Enum.map/2,Elixir catalog (new),0,0
+Introduce Pattern Matching Over Parameter,Introduce pattern matching over a parameter,Elixir catalog (new),0,0
+Introduce Process,Introduce processes,Elixir catalog (new),0,0
+List Comprehension Simplification,List comprehension simplifications,Elixir catalog (new),0,0
+Merge Matches Into List Pattern,Merging match expressions into a list pattern,Elixir catalog (new),0,0
+Modify Map Keys,Modifying keys in a Map,Elixir catalog (new),0,0
+Move Expression Out Of Case,Move expression out of case,Elixir catalog (new),0,0
+Nested List Functions To Comprehension,Nested list functions to comprehension,Elixir catalog (new),0,0
+Reduce Boolean Equality Expression,Reducing a boolean equality expression,Elixir catalog (new),0,0
+Register Process,Register a process,Elixir catalog (new),0,0
+Remove Dead Code,Remove dead code,Elixir catalog (new),0,0
+Remove Nested Conditional In Function Call,Remove nested conditional statements in function calls,Elixir catalog (new),0,0
+Remove Redundant Last Clause In With,"Remove redundant last clause in ""with""",Elixir catalog (new),0,0
+Remove Unnecessary Length,Remove unnecessary calls to length/1,Elixir catalog (new),0,0
+Replace Enum With Stream,"Replace ""Enum"" collections with ""Stream""",Elixir catalog (new),0,0
+Replace Meta With Normal Function Application,From meta to normal function application,Elixir catalog (new),0,0
+Replace Nested Conditional In Case With Guards,"Replace a nested conditional in a ""case"" statement with guards",Elixir catalog (new),0,0
+Reuse Static Structure,Static structure reuse,Elixir catalog (new),0,0
+Simplify Check By Using Truthness Condition,Simplifying checks by using truthness condition,Elixir catalog (new),0,0
+Simplify Ecto Schema Fields,Simplifying Ecto schema fields validation,Elixir catalog (new),0,0
+Simplify Guard Sequence,Simplifying guard sequences,Elixir catalog (new),0,0
+Simplify Nested Struct Matching,Simplifying pattern matching with nested structs,Elixir catalog (new),0,0
+Struct Guard To Matching,Struct guard to matching,Elixir catalog (new),0,0
+Transform If With Pattern Matching Into Case,"Transform ""if"" statements using pattern matching into a ""case""",Elixir catalog (new),0,0
+Transform List Appends And Subtracts,Transforming list appends and subtracts,Elixir catalog (new),0,0
+Transform Negated Unless Into If,"Transform ""unless"" with negated conditions into ""if""",Elixir catalog (new),0,0
+Transform To List Comprehension,Transform to list comprehension,Elixir catalog (new),0,0
+Tuple To Struct,From tuple to struct,Elixir catalog (new),0,0
+Widen Definition Scope,Widen or narrow definition scope,Elixir catalog (new),0,0

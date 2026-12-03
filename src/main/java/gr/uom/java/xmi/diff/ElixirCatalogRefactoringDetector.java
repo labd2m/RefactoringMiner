@@ -1109,6 +1109,17 @@ public class ElixirCatalogRefactoringDetector {
 		return specifications;
 	}
 
+	/** the arities a function defines, with its default arguments, i.e., 0 and 1 for def cursor_right(columns \\ 1) */
+	private static Set<Integer> arities(Function function) {
+		Set<Integer> arities = new java.util.HashSet<>();
+		for (ElixirNode clause : clauses(function)) {
+			List<ElixirNode> parameters = parameters(clause);
+			int defaults = (int) parameters.stream().filter(p -> p.isBinary("\\\\")).count();
+			for (int arity = parameters.size() - defaults; arity <= parameters.size(); arity++) arities.add(arity);
+		}
+		return arities;
+	}
+
 	/** the name/arity of the clauses of a function, i.e., solve/3 */
 	private static String nameAndArity(Function function) {
 		List<ElixirNode> clauses = clauses(function);
@@ -2008,7 +2019,8 @@ public class ElixirCatalogRefactoringDetector {
 			List<ElixirNode> statements = block.children;
 			for (int i = 0; i < statements.size(); i++) {
 				ElixirNode statement = statements.get(i);
-				if (!statement.isBinary("=") || statement.child(0).kind != Kind.VAR) continue;
+				//a match with _ is for the side effects of its value, i.e., _ = render(lv), not a duplicate of a definition
+				if (!statement.isBinary("=") || statement.child(0).kind != Kind.VAR || statement.child(0).value.startsWith("_")) continue;
 				String value = function.key(statement.child(1));
 				for (int j = 0; j < i; j++) {
 					ElixirNode other = statements.get(j);
@@ -2148,6 +2160,8 @@ public class ElixirCatalogRefactoringDetector {
 				String name1 = nameAndArity(function1);
 				//the function is kept with its arity, not given another parameter
 				if (name1 == null || name1.equals(name2) || !name1.equals(nameAndArity(new Function(mapper.getContainer2(), content3)))) continue;
+				//the arity was already defined by default arguments, i.e., cursor_right/0 for def cursor_right(columns \\ 1)
+				if (arities(function1).contains(Integer.parseInt(name2.substring(name2.lastIndexOf('/') + 1)))) continue;
 				ElixirNode clause1 = clauses(function1).get(0), clause2 = clauses2.get(0);
 				refactorings.add(new ElixirCatalogRefactoring(RefactoringType.INTRODUCE_OVERLOADING, describe(function1, clause1), describe(function2, clause2),
 						location(function1, clause1), location(function2, clause2), function1.container, function2.container));
