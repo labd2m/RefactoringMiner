@@ -160,7 +160,14 @@ public enum RefactoringType {
 	SIMPLIFY_NESTED_STRUCT_MATCHING("Simplify Nested Struct Matching", "Simplify Nested Struct Matching (.+) to (.+) in method (.+) from class (.+)"),
 	INTRODUCE_ENUM_MAP("Introduce Enum Map", "Introduce Enum Map (.+) to (.+) in method (.+) from class (.+)"),
 	MERGE_MATCHES_INTO_LIST_PATTERN("Merge Matches Into List Pattern", "Merge Matches Into List Pattern (.+) to (.+) in method (.+) from class (.+)"),
-	REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL("Remove Nested Conditional In Function Call", "Remove Nested Conditional In Function Call (.+) to (.+) in method (.+) from class (.+)");
+	REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL("Remove Nested Conditional In Function Call", "Remove Nested Conditional In Function Call (.+) to (.+) in method (.+) from class (.+)"),
+	SIMPLIFY_ECTO_SCHEMA_FIELDS("Simplify Ecto Schema Fields", "Simplify Ecto Schema Fields (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_DEAD_CODE("Remove Dead Code", "Remove Dead Code (.+) to (.+) in method (.+) from class (.+)"),
+	INTRODUCE_DUPLICATE_DEFINITION("Introduce Duplicate Definition", "Introduce Duplicate Definition (.+) to (.+) in method (.+) from class (.+)"),
+	INTRODUCE_OVERLOADING("Introduce Overloading", "Introduce Overloading (.+) to (.+) in method (.+) from class (.+)"),
+	REUSE_STATIC_STRUCTURE("Reuse Static Structure", "Reuse Static Structure (.+) to (.+) in method (.+) from class (.+)"),
+	WIDEN_DEFINITION_SCOPE("Widen Definition Scope", "Widen Definition Scope (.+) to (.+) in method (.+) from class (.+)"),
+	CONVERT_CLOSURE("Convert Closure", "Convert Closure (.+) to (.+) in method (.+) from class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -314,7 +321,14 @@ public enum RefactoringType {
 		SIMPLIFY_NESTED_STRUCT_MATCHING,
 		INTRODUCE_ENUM_MAP,
 		MERGE_MATCHES_INTO_LIST_PATTERN,
-		REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL
+		REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL,
+		SIMPLIFY_ECTO_SCHEMA_FIELDS,
+		REMOVE_DEAD_CODE,
+		INTRODUCE_DUPLICATE_DEFINITION,
+		INTRODUCE_OVERLOADING,
+		REUSE_STATIC_STRUCTURE,
+		WIDEN_DEFINITION_SCOPE,
+		CONVERT_CLOSURE
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {

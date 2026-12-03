@@ -53,6 +53,13 @@ public class ElixirCatalog {
 		NAMES.put(RefactoringType.INTRODUCE_ENUM_MAP, "Introduce Enum.map/2");
 		NAMES.put(RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, "Merging match expressions into a list pattern");
 		NAMES.put(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "Remove nested conditional statements in function calls");
+		NAMES.put(RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, "Simplifying Ecto schema fields validation");
+		NAMES.put(RefactoringType.REMOVE_DEAD_CODE, "Remove dead code");
+		NAMES.put(RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, "Introduce a temporary duplicate definition");
+		NAMES.put(RefactoringType.INTRODUCE_OVERLOADING, "Introduce overloading");
+		NAMES.put(RefactoringType.REUSE_STATIC_STRUCTURE, "Static structure reuse");
+		NAMES.put(RefactoringType.WIDEN_DEFINITION_SCOPE, "Widen or narrow definition scope");
+		NAMES.put(RefactoringType.CONVERT_CLOSURE, "Closure conversion");
 		//the refactorings of the catalog that are detected with a type shared with the other languages
 		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
 		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");
