@@ -150,7 +150,17 @@ public enum RefactoringType {
 	IMPROVE_LIST_APPENDING_PERFORMANCE("Improve List Appending Performance", "Improve List Appending Performance (.+) to (.+) in method (.+) from class (.+)"),
 	REPLACE_PIPELINE_WITH_FUNCTION("Replace Pipeline With Function", "Replace Pipeline With Function (.+) to (.+) in method (.+) from class (.+)"),
 	REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION("Replace Meta With Normal Function Application", "Replace Meta With Normal Function Application (.+) to (.+) in method (.+) from class (.+)"),
-	REMOVE_UNNECESSARY_LENGTH("Remove Unnecessary Length", "Remove Unnecessary Length (.+) to (.+) in method (.+) from class (.+)");
+	REMOVE_UNNECESSARY_LENGTH("Remove Unnecessary Length", "Remove Unnecessary Length (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_IMPORT("Remove Import", "Remove Import (.+) to (.+) in class (.+)"),
+	INTRODUCE_IMPORT("Introduce Import", "Introduce Import (.+) to (.+) in class (.+)"),
+	ADD_FUNCTION_SPECIFICATION("Add Function Specification", "Add Function Specification (.+) to (.+) in method (.+) from class (.+)"),
+	EQUALITY_GUARD_TO_PATTERN_MATCHING("Equality Guard To Pattern Matching", "Equality Guard To Pattern Matching (.+) to (.+) in method (.+) from class (.+)"),
+	SIMPLIFY_GUARD_SEQUENCE("Simplify Guard Sequence", "Simplify Guard Sequence (.+) to (.+) in method (.+) from class (.+)"),
+	ELIMINATE_STRUCT_FIELD_ACCESS("Eliminate Struct Field Access", "Eliminate Struct Field Access (.+) to (.+) in method (.+) from class (.+)"),
+	SIMPLIFY_NESTED_STRUCT_MATCHING("Simplify Nested Struct Matching", "Simplify Nested Struct Matching (.+) to (.+) in method (.+) from class (.+)"),
+	INTRODUCE_ENUM_MAP("Introduce Enum Map", "Introduce Enum Map (.+) to (.+) in method (.+) from class (.+)"),
+	MERGE_MATCHES_INTO_LIST_PATTERN("Merge Matches Into List Pattern", "Merge Matches Into List Pattern (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL("Remove Nested Conditional In Function Call", "Remove Nested Conditional In Function Call (.+) to (.+) in method (.+) from class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -294,7 +304,17 @@ public enum RefactoringType {
 		IMPROVE_LIST_APPENDING_PERFORMANCE,
 		REPLACE_PIPELINE_WITH_FUNCTION,
 		REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION,
-		REMOVE_UNNECESSARY_LENGTH
+		REMOVE_UNNECESSARY_LENGTH,
+		REMOVE_IMPORT,
+		INTRODUCE_IMPORT,
+		ADD_FUNCTION_SPECIFICATION,
+		EQUALITY_GUARD_TO_PATTERN_MATCHING,
+		SIMPLIFY_GUARD_SEQUENCE,
+		ELIMINATE_STRUCT_FIELD_ACCESS,
+		SIMPLIFY_NESTED_STRUCT_MATCHING,
+		INTRODUCE_ENUM_MAP,
+		MERGE_MATCHES_INTO_LIST_PATTERN,
+		REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {

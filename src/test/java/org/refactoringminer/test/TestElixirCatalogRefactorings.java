@@ -35,7 +35,11 @@ public class TestElixirCatalogRefactorings {
 			RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, RefactoringType.ELIMINATE_SINGLE_BRANCH,
 			RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS,
 			RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION,
-			RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, RefactoringType.REMOVE_UNNECESSARY_LENGTH);
+			RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, RefactoringType.REMOVE_UNNECESSARY_LENGTH,
+			RefactoringType.REMOVE_IMPORT, RefactoringType.INTRODUCE_IMPORT, RefactoringType.ADD_FUNCTION_SPECIFICATION,
+			RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, RefactoringType.SIMPLIFY_GUARD_SEQUENCE, RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS,
+			RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, RefactoringType.INTRODUCE_ENUM_MAP, RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN,
+			RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL);
 
 	private static List<Refactoring> detect(String before, String after) throws Exception {
 		UMLModel model1 = new UMLModelASTReader(Map.of("lib/example.ex", before), Set.of(""), false).getUmlModel();
@@ -72,7 +76,17 @@ public class TestElixirCatalogRefactorings {
 			Map.entry(RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, "Improving list appending performance"),
 			Map.entry(RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, "Replace pipeline with a function"),
 			Map.entry(RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, "From meta to normal function application"),
-			Map.entry(RefactoringType.REMOVE_UNNECESSARY_LENGTH, "Remove unnecessary calls to length/1"));
+			Map.entry(RefactoringType.REMOVE_UNNECESSARY_LENGTH, "Remove unnecessary calls to length/1"),
+			Map.entry(RefactoringType.REMOVE_IMPORT, "Remove import attributes"),
+			Map.entry(RefactoringType.INTRODUCE_IMPORT, "Introduce import"),
+			Map.entry(RefactoringType.ADD_FUNCTION_SPECIFICATION, "Typing parameters and return values"),
+			Map.entry(RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, "Equality guard to pattern matching"),
+			Map.entry(RefactoringType.SIMPLIFY_GUARD_SEQUENCE, "Simplifying guard sequences"),
+			Map.entry(RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS, "Struct field access elimination"),
+			Map.entry(RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, "Simplifying pattern matching with nested structs"),
+			Map.entry(RefactoringType.INTRODUCE_ENUM_MAP, "Introduce Enum.map/2"),
+			Map.entry(RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, "Merging match expressions into a list pattern"),
+			Map.entry(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "Remove nested conditional statements in function calls"));
 
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
@@ -1036,5 +1050,318 @@ public class TestElixirCatalogRefactorings {
 				end
 				""";
 		assertNoCatalogRefactoring(detect(before, after));
+	}
+
+	// ---------------------------------------------------------------- batch 4
+
+	private static final String BAR = """
+			defmodule Bar do
+			  def sum(v1, v2) do
+			    v1 + v2
+			  end
+			end
+
+			""";
+
+	@Test
+	public void testRemoveImportAttributes() throws Exception {
+		String before = BAR + """
+				defmodule Foo do
+				  import Bar
+
+				  def qux(value_1, value_2) do
+				    sum(value_1, value_2)
+				  end
+				end
+				""";
+		String after = BAR + """
+				defmodule Foo do
+				  def qux(value_1, value_2) do
+				    Bar.sum(value_1, value_2)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REMOVE_IMPORT, "import Bar", "Bar.sum(value_1, value_2)", "in class Foo");
+	}
+
+	@Test
+	public void testIntroduceImport() throws Exception {
+		String before = BAR + """
+				defmodule Foo do
+				  def qux(value_1, value_2) do
+				    Bar.sum(value_1, value_2)
+				  end
+				end
+				""";
+		String after = BAR + """
+				defmodule Foo do
+				  import Bar
+
+				  def qux(value_1, value_2) do
+				    sum(value_1, value_2)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_IMPORT, "Bar.sum(value_1, value_2)", "import Bar", "in class Foo");
+	}
+
+	@Test
+	public void testTypingParametersAndReturnValues() throws Exception {
+		String body = """
+				  def solve(a, b, c) do
+				    delta = (b*b - 4*a*c)
+
+				    if delta < 0 do
+				      {:error, "No real roots"}
+				    else
+				      x1 = (-b + delta ** 0.5) / (2*a)
+				      x2 = (-b - delta ** 0.5) / (2*a)
+				      {:ok, {x1, x2}}
+				    end
+				  end
+				end
+				""";
+		String before = "defmodule Bhaskara do\n" + body;
+		String after = "defmodule Bhaskara do\n  @spec solve(number, number, number) :: {atom, String.t() | {number, number}}\n" + body;
+		assertOnly(detect(before, after), RefactoringType.ADD_FUNCTION_SPECIFICATION, "def solve(a, b, c) do",
+				"@spec solve(number, number, number) :: {atom, String.t() | {number, number}}");
+	}
+
+	@Test
+	public void testEqualityGuardToPatternMatching() throws Exception {
+		String before = """
+				defmodule Order do
+				  def discount(%Order{total: t, customer: c} = s, value) when t >= 100.0 and c == "Jose" do
+				    %Order{s | total: t * value}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  def discount(%Order{total: t, customer: "Jose"} = s, value) when t >= 100.0 do
+				    %Order{s | total: t * value}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, "c == \"Jose\"", "customer: \"Jose\"");
+	}
+
+	@Test
+	public void testSimplifyingGuardSequences() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(f) when is_float(f) and f == 81.0 do
+				    {:float, f}
+				  end
+
+				  def bar(l) when is_list(l) and length(l) > 2 do
+				    {:list, l}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(f) when f === 81.0 do
+				    {:float, f}
+				  end
+
+				  def bar(l) when length(l) > 2 do
+				    {:list, l}
+				  end
+				end
+				""";
+		List<Refactoring> refactorings = detect(before, after);
+		assertAll(refactorings, RefactoringType.SIMPLIFY_GUARD_SEQUENCE, 2, "def bar(");
+		assertTrue(refactorings.stream().anyMatch(r -> r.toString().contains("is_float(f) and f == 81.0") && r.toString().contains("when f === 81.0")), refactorings.toString());
+		assertTrue(refactorings.stream().anyMatch(r -> r.toString().contains("is_list(l) and length(l) > 2") && r.toString().contains("when length(l) > 2 do")), refactorings.toString());
+	}
+
+	@Test
+	public void testStructFieldAccessElimination() throws Exception {
+		String before = """
+				defmodule Order do
+				  def discount(%Order{} = struct, value) when struct.total >= 100.0 do
+				    %Order{struct | total: struct.total * value}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  def discount(%Order{total: t} = struct, value) when t >= 100.0 do
+				    %Order{struct | total: t * value}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS, "struct.total >= 100.0", "%Order{total: t} = struct");
+	}
+
+	@Test
+	public void testSimplifyingPatternMatchingWithNestedStructs() throws Exception {
+		String before = """
+				defmodule Example do
+				  def find_favorite_pet(%Post{comment: %Comment{author: %Author{favorite_pet: pet}}}) do
+				    pet
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  def find_favorite_pet(%Post{} = post) do
+				    post.comment.author.favorite_pet
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, "%Author{favorite_pet: pet}", "%Post{} = post");
+	}
+
+	@Test
+	public void testIntroduceEnumMap() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(list, list_2) do
+				    [merge_sort(list), merge_sort(list_2)]
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(list, list_2) do
+				    Enum.map([list, list_2], &merge_sort/1)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_ENUM_MAP, "[merge_sort(list), merge_sort(list_2)]", "Enum.map([list, list_2], &merge_sort/1)");
+	}
+
+	@Test
+	public void testMergingMatchExpressionsIntoAListPattern() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(list, list_2) do
+				    e_1 = merge_sort(list)
+				    e_2 = merge_sort(list_2)
+				    e_1 ++ e_2
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(list, list_2) do
+				    [e_1, e_2] = [merge_sort(list), merge_sort(list_2)]
+				    e_1 ++ e_2
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, "e_1 = merge_sort(list) e_2 = merge_sort(list_2)",
+				"[e_1, e_2] = [merge_sort(list), merge_sort(list_2)]");
+	}
+
+	@Test
+	public void testRemoveNestedConditionalInFunctionCall() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def qux(list, value, index) do
+				    case convert(list, case Enum.at(list, index) do
+				                          ^value -> true
+				                          _      -> false
+				                        end) do
+				      {:tuple, _} -> "Something..."
+				      {:list, _}  -> "Something else..."
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def qux(list, value, index) do
+				    case convert(list, Enum.at(list, index) === value) do
+				      {:tuple, _} -> "Something..."
+				      {:list, _}  -> "Something else..."
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "case Enum.at(list, index) do",
+				"convert(list, Enum.at(list, index) === value)");
+	}
+
+	static final String BATCH4_BEFORE = """
+			defmodule Bar do
+			  def sum(v1, v2), do: v1 + v2
+			end
+
+			defmodule Baz do
+			  def sum(v1, v2), do: v1 - v2
+			end
+
+			defmodule Changed do
+			  import Bar
+
+			  @spec solve(number) :: number
+			  def solve(a), do: a * 2
+
+			  def qux(a, b), do: sum(a, b)
+			  def qux2(a, b), do: Baz.sum(a, b)
+
+			  def discount(%Order{total: t, customer: c} = s) when t >= 100.0 and c == "Jose", do: t
+			  def bar(f) when is_float(f) and f == 81.0, do: f
+			  def total(%Order{} = struct) when struct.total >= 100.0, do: struct.total
+			  def pet(%Post{comment: %Comment{author: %Author{favorite_pet: pet}}}), do: pet
+			  def sort(list, list_2), do: [merge_sort(list), merge_sort(list_2)]
+
+			  def pair(list, list_2) do
+			    e_1 = merge_sort(list)
+			    e_2 = merge_sort(list_2)
+			    e_1 ++ e_2
+			  end
+
+			  def at(list, value, index) do
+			    convert(list, case Enum.at(list, index) do
+			                    ^value -> true
+			                    _ -> false
+			                  end)
+			  end
+			end
+			""";
+
+	/** each form is gone, but the code after does something else */
+	static final String BATCH4_CHANGED = """
+			defmodule Bar do
+			  def sum(v1, v2), do: v1 + v2
+			end
+
+			defmodule Baz do
+			  def sum(v1, v2), do: v1 - v2
+			end
+
+			defmodule Changed do
+			  import Baz
+
+			  @spec solve(integer) :: integer
+			  def solve(a), do: a * 2
+
+			  def qux(a, b), do: Baz.sum(a, b)
+			  def qux2(a, b), do: Bar.add(a, b)
+
+			  def discount(%Order{total: t, customer: "Maria"} = s) when t >= 100.0, do: t
+			  def bar(f) when f === 82.0, do: f
+			  def total(%Order{total: t} = struct) when t > 50.0, do: t
+			  def pet(%Post{} = post), do: post.comment.author.name
+			  def sort(list, list_2), do: Enum.map([list, list_2], &quick_sort/1)
+
+			  def pair(list, list_2) do
+			    [e_1, e_2] = [merge_sort(list_2), merge_sort(list)]
+			    e_1 ++ e_2
+			  end
+
+			  def at(list, value, index) do
+			    convert(list, Enum.at(list, index) !== value)
+			  end
+			end
+			""";
+
+	@Test
+	public void testBatch4ChangedCodeIsNotARefactoring() throws Exception {
+		assertNoCatalogRefactoring(detect(BATCH4_BEFORE, BATCH4_CHANGED));
 	}
 }
