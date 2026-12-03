@@ -40,6 +40,7 @@ public class ElixirFileProcessor {
 			comments.add(new UMLComment(comment.text(), location));
 		}
 		this.umlModel.getCommentMap().put(filePath, comments);
+		this.umlModel.getElixirSourceMap().put(filePath, fileContent);
 		if(astDiff) {
 			this.umlModel.getTreeContextMap().put(filePath, ElixirTreeGenerator.generate(fileContent, tree, parser.getComments()));
 		}

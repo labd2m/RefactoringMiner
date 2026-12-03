@@ -122,7 +122,17 @@ public enum RefactoringType {
 	EXTRACT_FIXTURE("Extract Fixture", "Extract Fixture (.+) extracted from (.+) in class (.+)"),
 	MOVE_ANNOTATION("Move Annotation", "Move Annotation (.+) from (.+) to (.+)"),
 	SPLIT_FIXTURE("Split Fixture", "Split Fixture (.+) split from (.+) in class (.+)"),
-	EXTRACT_TYPE_ALIAS("Extract Type Alias", "Extract Type Alias (.+) in method (.+) from class (.+)");
+	EXTRACT_TYPE_ALIAS("Extract Type Alias", "Extract Type Alias (.+) in method (.+) from class (.+)"),
+	//the refactorings of the catalog of Elixir refactorings, https://github.com/lucasvegi/Elixir-Refactorings
+	TRANSFORM_NESTED_IF_INTO_COND("Transform Nested If Into Cond", "Transform Nested If Into Cond (.+) to (.+) in method (.+) from class (.+)"),
+	TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE("Transform If With Pattern Matching Into Case", "Transform If With Pattern Matching Into Case (.+) to (.+) in method (.+) from class (.+)"),
+	TRANSFORM_NEGATED_UNLESS_INTO_IF("Transform Negated Unless Into If", "Transform Negated Unless Into If (.+) to (.+) in method (.+) from class (.+)"),
+	REMOVE_SINGLE_PIPE("Remove Single Pipe", "Remove Single Pipe (.+) to (.+) in method (.+) from class (.+)"),
+	REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START("Replace Function Call With Raw Value In Pipeline Start", "Replace Function Call With Raw Value In Pipeline Start (.+) to (.+) in method (.+) from class (.+)"),
+	REPLACE_ENUM_WITH_STREAM("Replace Enum With Stream", "Replace Enum With Stream (.+) to (.+) in method (.+) from class (.+)"),
+	DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP("Default Value For Absent Key In Map", "Default Value For Absent Key In Map (.+) to (.+) in method (.+) from class (.+)"),
+	SIMPLIFY_CHECK_BY_USING_TRUTHNESS("Simplify Check By Using Truthness Condition", "Simplify Check By Using Truthness Condition (.+) to (.+) in method (.+) from class (.+)"),
+	REDUCE_BOOLEAN_EQUALITY_EXPRESSION("Reduce Boolean Equality Expression", "Reduce Boolean Equality Expression (.+) to (.+) in method (.+) from class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -239,7 +249,16 @@ public enum RefactoringType {
 		EXTRACT_FIXTURE,
 		MOVE_ANNOTATION,
 		SPLIT_FIXTURE,
-		EXTRACT_TYPE_ALIAS
+		EXTRACT_TYPE_ALIAS,
+		TRANSFORM_NESTED_IF_INTO_COND,
+		TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE,
+		TRANSFORM_NEGATED_UNLESS_INTO_IF,
+		REMOVE_SINGLE_PIPE,
+		REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START,
+		REPLACE_ENUM_WITH_STREAM,
+		DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP,
+		SIMPLIFY_CHECK_BY_USING_TRUTHNESS,
+		REDUCE_BOOLEAN_EQUALITY_EXPRESSION
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {
