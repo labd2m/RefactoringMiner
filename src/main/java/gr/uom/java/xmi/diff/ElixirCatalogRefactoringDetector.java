@@ -54,7 +54,17 @@ public class ElixirCatalogRefactoringDetector {
 			new Pattern(RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION, ElixirCatalogRefactoringDetector::anonymousFunctions, ElixirCatalogRefactoringDetector::capturesOfAddedFunctions),
 			new Pattern(RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, (f, found) -> enumChains(f, found, 1, 1), ElixirCatalogRefactoringDetector::comprehensions),
 			new Pattern(RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION, (f, found) -> enumChains(f, found, 2, Integer.MAX_VALUE), ElixirCatalogRefactoringDetector::comprehensions),
-			new Pattern(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, ElixirCatalogRefactoringDetector::comprehensions, (f, found) -> enumChains(f, found, 1, Integer.MAX_VALUE)));
+			new Pattern(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, ElixirCatalogRefactoringDetector::comprehensions, (f, found) -> enumChains(f, found, 1, Integer.MAX_VALUE)),
+			new Pattern(RefactoringType.MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING, ElixirCatalogRefactoringDetector::withsWithBareClauses, ElixirCatalogRefactoringDetector::withsWithMovedClauses),
+			new Pattern(RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, ElixirCatalogRefactoringDetector::withsWithRedundantLastClause, ElixirCatalogRefactoringDetector::withsReturningExpression),
+			new Pattern(RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, ElixirCatalogRefactoringDetector::casesEndingWithSameExpression, ElixirCatalogRefactoringDetector::casesFollowedByExpression),
+			new Pattern(RefactoringType.ELIMINATE_SINGLE_BRANCH, ElixirCatalogRefactoringDetector::singleBranchCases, ElixirCatalogRefactoringDetector::matchesFollowedByStatements),
+			new Pattern(RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, ElixirCatalogRefactoringDetector::caseBranchesWithIf, ElixirCatalogRefactoringDetector::caseBranchesWithGuard),
+			new Pattern(RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS, ElixirCatalogRefactoringDetector::enumConcatsAndRejects, ElixirCatalogRefactoringDetector::listOperators),
+			new Pattern(RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, (f, found) -> listAppends(f, found, false), (f, found) -> listAppends(f, found, true)),
+			new Pattern(RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, ElixirCatalogRefactoringDetector::replaceablePipelines, ElixirCatalogRefactoringDetector::replacingFunctions),
+			new Pattern(RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, ElixirCatalogRefactoringDetector::applies, ElixirCatalogRefactoringDetector::remoteCalls),
+			new Pattern(RefactoringType.REMOVE_UNNECESSARY_LENGTH, ElixirCatalogRefactoringDetector::lengthGuards, ElixirCatalogRefactoringDetector::listPatterns));
 
 	private static final Set<String> FUNCTION_DEFINITIONS = Set.of("def", "defp", "defmacro", "defmacrop");
 
@@ -116,6 +126,13 @@ public class ElixirCatalogRefactoringDetector {
 
 		ElixirNode parent(ElixirNode node) {
 			return parents.get(node);
+		}
+
+		/** the text from the start of a node to the end of another, without layout, i.e., the statements of a block */
+		String key(ElixirNode first, ElixirNode last) {
+			int start = Math.max(0, Math.min(first.start, source.length()));
+			int end = Math.max(start, Math.min(last.end, source.length()));
+			return source.substring(start, end).replaceAll("\\s+", " ").strip().replaceAll("\\s*([(),\\[\\]{}])\\s*", "$1");
 		}
 	}
 
@@ -181,7 +198,13 @@ public class ElixirCatalogRefactoringDetector {
 			//the form before is gone, and the form after is new
 			if (after != null && !before2.containsKey(key) && !after1.containsKey(key)) {
 				ElixirNode before = entry.getValue();
-				ElixirCatalogRefactoring refactoring = new ElixirCatalogRefactoring(pattern.type(), describe(function1, before), describe(function2, after),
+				String description1 = describe(function1, before), description2 = describe(function2, after);
+				if (description1.equals(description2)) {
+					//the same first line, i.e., case confirm do: the whole code, shortened
+					description1 = describeWhole(function1, before);
+					description2 = describeWhole(function2, after);
+				}
+				ElixirCatalogRefactoring refactoring = new ElixirCatalogRefactoring(pattern.type(), description1, description2,
 						location(function1, before), location(function2, after), function1.container, function2.container);
 				//the same code may be in two matched functions, i.e., the clauses of a function and a function with the same body
 				if (reported.add(refactoring.getRefactoringType() + " " + refactoring.leftSide().get(0) + " " + refactoring.rightSide().get(0))) {
@@ -189,6 +212,12 @@ public class ElixirCatalogRefactoringDetector {
 				}
 			}
 		}
+	}
+
+	/** the whole code in one line without comments, shortened to 150 characters */
+	private static String describeWhole(Function function, ElixirNode node) {
+		String text = function.text(node).replaceAll("(?m)\\s#(?!\\{)[^\\n]*$", "").replaceAll("\\s+", " ").strip();
+		return text.length() > 150 ? text.substring(0, 147) + "..." : text;
 	}
 
 	/** the code in one line without comments: a whole expression, or the first line of a block, i.e., cond do */
@@ -969,5 +998,422 @@ public class ElixirCatalogRefactoringDetector {
 		int to = Math.max(from, module.offset() + Math.min(end, module.source().length()));
 		return new LocationInfo(umlClass.getLocationInfo().getSourceFolder(), umlClass.getLocationInfo().getFilePath(),
 				from, to - from, to, CodeElementType.EXPRESSION_STATEMENT, module.fileContent());
+	}
+
+	// ---------------------------------------------------------------- statements of a block
+
+	/** the block and the statement of a node, when the node is a statement or the value of an assignment statement, i.e., result = with ... */
+	private record Statement(ElixirNode block, int index, String variable) {}
+
+	private static Statement statement(Function function, ElixirNode node) {
+		ElixirNode statement = node;
+		String variable = null;
+		ElixirNode parent = function.parent(node);
+		if (parent != null && parent.isBinary("=") && parent.child(1) == node && parent.child(0).kind == Kind.VAR) {
+			variable = parent.child(0).value;
+			statement = parent;
+			parent = function.parent(parent);
+		}
+		if (parent == null || parent.kind != Kind.BLOCK || parent.clauses) return null;
+		int index = parent.children.indexOf(statement);
+		return index < 0 ? null : new Statement(parent, index, variable);
+	}
+
+	private static List<ElixirNode> statements(ElixirNode section) {
+		if (section == null) return List.of();
+		return section.kind == Kind.BLOCK && !section.clauses ? section.children : List.of(section);
+	}
+
+	// ---------------------------------------------------------------- Moving "with" clauses without pattern matching
+
+	/** the clauses of a with, without its keywords, i.e., else: */
+	private static List<ElixirNode> withClauses(ElixirNode with) {
+		List<ElixirNode> clauses = new ArrayList<>();
+		for (ElixirNode argument : with.argumentsWithoutDoKeywords()) {
+			if (argument.kind != Kind.KW_LIST) clauses.add(argument);
+		}
+		return clauses;
+	}
+
+	private static boolean isWith(ElixirNode node) {
+		return isLocalCall(node, "with") && section(node, "do") != null && !withClauses(node).isEmpty();
+	}
+
+	/** a with whose first or last clauses match nothing, by its matching clauses and the clauses before and after them */
+	private static void withsWithBareClauses(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isWith(node)) continue;
+			List<ElixirNode> clauses = withClauses(node);
+			int first = 0, last = clauses.size() - 1;
+			while (first <= last && !clauses.get(first).isBinary("<-")) first++;
+			while (last >= first && !clauses.get(last).isBinary("<-")) last--;
+			if (first > last || (first == 0 && last == clauses.size() - 1)) continue;
+			List<String> matching = new ArrayList<>(), leading = new ArrayList<>(), trailing = new ArrayList<>();
+			boolean bareInside = false;
+			for (int i = 0; i < clauses.size(); i++) {
+				String key = function.key(clauses.get(i));
+				if (i < first) leading.add(key);
+				else if (i > last) trailing.add(key);
+				else if (clauses.get(i).isBinary("<-")) matching.add(key);
+				else bareInside = true;
+			}
+			if (bareInside) continue;
+			found.putIfAbsent(matching + " | " + leading + " | " + trailing + " | " + function.key(section(node, "do")), node);
+		}
+	}
+
+	/** a with of matching clauses only, by its clauses, each count of the statements before it and each count of the first statements of its body */
+	private static void withsWithMovedClauses(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isWith(node)) continue;
+			List<ElixirNode> clauses = withClauses(node);
+			if (clauses.stream().anyMatch(c -> !c.isBinary("<-"))) continue;
+			List<String> matching = clauses.stream().map(function::key).toList();
+			Statement statement = statement(function, node);
+			List<ElixirNode> before = statement != null ? statement.block().children.subList(0, statement.index()) : List.of();
+			List<ElixirNode> body = statements(section(node, "do"));
+			for (int i = 0; i <= before.size(); i++) {
+				List<String> leading = before.subList(before.size() - i, before.size()).stream().map(function::key).toList();
+				for (int j = 0; j < body.size(); j++) {
+					List<String> trailing = body.subList(0, j).stream().map(function::key).toList();
+					if (i == 0 && j == 0) continue;
+					String rest = function.key(body.get(j), body.get(body.size() - 1));
+					found.putIfAbsent(matching + " | " + leading + " | " + trailing + " | " + rest, node);
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Remove redundant last clause in "with"
+
+	/** a with whose body returns the pattern of its last clause, by its other clauses and the expression of the last one */
+	private static void withsWithRedundantLastClause(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isWith(node) || section(node, "else") != null) continue;
+			List<ElixirNode> clauses = withClauses(node);
+			ElixirNode last = clauses.get(clauses.size() - 1);
+			ElixirNode body = single(section(node, "do"));
+			if (clauses.size() < 2 || !last.isBinary("<-") || body == null || !function.key(body).equals(function.key(last.child(0)))) continue;
+			List<String> others = clauses.subList(0, clauses.size() - 1).stream().map(function::key).toList();
+			found.putIfAbsent(others + " | " + function.key(last.child(1)), node);
+		}
+	}
+
+	/** a with whose body is one expression, by its clauses and that expression */
+	private static void withsReturningExpression(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isWith(node) || section(node, "else") != null) continue;
+			ElixirNode body = single(section(node, "do"));
+			if (body != null) found.putIfAbsent(withClauses(node).stream().map(function::key).toList() + " | " + function.key(body), node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Move expression out of case
+
+	private static boolean isCase(ElixirNode node) {
+		if (!isLocalCall(node, "case") || node.children.isEmpty()) return false;
+		ElixirNode clauses = section(node, "do");
+		return clauses != null && clauses.clauses && !clauses.children.isEmpty();
+	}
+
+	private static String branchHead(Function function, ElixirNode branch) {
+		String head = branch.children.stream().map(function::key).toList().toString();
+		return branch.guard != null ? head + " when " + function.key(branch.guard) : head;
+	}
+
+	/** a case whose branches all end with the same expression, by its subject, its branches without that expression, the variable they bind last and the expression */
+	private static void casesEndingWithSameExpression(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isCase(node)) continue;
+			List<ElixirNode> branches = section(node, "do").children;
+			if (branches.size() < 2) continue;
+			String last = null, variable = null;
+			List<String> heads = new ArrayList<>();
+			boolean same = true;
+			for (ElixirNode branch : branches) {
+				List<ElixirNode> body = statements(branch.body);
+				if (body.size() < 2) { same = false; break; }
+				String end = function.key(body.get(body.size() - 1));
+				if (last == null) last = end;
+				else if (!last.equals(end)) { same = false; break; }
+				//the value bound to the same variable in each branch, i.e., value = Enum.at(list, 0)
+				ElixirNode bound = body.get(body.size() - 2);
+				String rest;
+				if (body.size() == 2 && bound.isBinary("=") && bound.child(0).kind == Kind.VAR) {
+					if (variable == null) variable = bound.child(0).value;
+					else if (!variable.equals(bound.child(0).value)) { same = false; break; }
+					rest = function.key(bound.child(1));
+				}
+				else {
+					rest = function.key(body.get(0), body.get(body.size() - 2));
+				}
+				heads.add(branchHead(function, branch) + " -> " + rest);
+			}
+			if (same) found.putIfAbsent(function.key(node.child(0)) + " | " + heads + " | " + variable + " | " + last, node);
+		}
+	}
+
+	/** a case followed by a statement, with the variable its value is bound to, by its subject, its branches, the variable and the statement */
+	private static void casesFollowedByExpression(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isCase(node)) continue;
+			Statement statement = statement(function, node);
+			if (statement == null || statement.index() + 1 >= statement.block().children.size()) continue;
+			List<String> heads = new ArrayList<>();
+			for (ElixirNode branch : section(node, "do").children) {
+				List<ElixirNode> body = statements(branch.body);
+				if (body.isEmpty()) continue;
+				heads.add(branchHead(function, branch) + " -> " + function.key(body.get(0), body.get(body.size() - 1)));
+			}
+			String next = function.key(statement.block().children.get(statement.index() + 1));
+			found.putIfAbsent(function.key(node.child(0)) + " | " + heads + " | " + statement.variable() + " | " + next, node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Eliminate single branch
+
+	/** a case of one branch without guard, by its pattern, its subject and its body */
+	private static void singleBranchCases(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isCase(node)) continue;
+			List<ElixirNode> branches = section(node, "do").children;
+			if (branches.size() != 1 || branches.get(0).children.size() != 1 || branches.get(0).guard != null) continue;
+			List<ElixirNode> body = statements(branches.get(0).body);
+			if (body.isEmpty()) continue;
+			found.putIfAbsent(function.key(branches.get(0).child(0)) + " | " + function.key(node.child(0)) + " | " + function.key(body.get(0), body.get(body.size() - 1)), node);
+		}
+	}
+
+	/** a match statement followed by other statements, by its pattern, its value and the statements after it */
+	private static void matchesFollowedByStatements(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!node.isBinary("=") || node.child(0).kind == Kind.VAR) continue;
+			ElixirNode block = function.parent(node);
+			if (block == null || block.kind != Kind.BLOCK || block.clauses) continue;
+			int index = block.children.indexOf(node);
+			if (index < 0 || index + 1 >= block.children.size()) continue;
+			String rest = function.key(block.children.get(index + 1), block.children.get(block.children.size() - 1));
+			found.putIfAbsent(function.key(node.child(0)) + " | " + function.key(node.child(1)) + " | " + rest, node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Replace a nested conditional in a "case" statement with guards
+
+	/** a branch of a case whose body is an if with an else, by the subject, the pattern and the two bodies */
+	private static void caseBranchesWithIf(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isCase(node)) continue;
+			for (ElixirNode branch : section(node, "do").children) {
+				ElixirNode body = single(branch.body);
+				if (branch.guard != null || !isIf(body) || section(body, "else") == null) continue;
+				found.putIfAbsent(function.key(node.child(0)) + " | " + branch.children.stream().map(function::key).toList() + " | "
+						+ function.key(section(body, "do")) + " | " + function.key(section(body, "else")), node);
+			}
+		}
+	}
+
+	/** two branches of a case with the same pattern, the first with a guard, by the subject, the pattern and the two bodies */
+	private static void caseBranchesWithGuard(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!isCase(node)) continue;
+			List<ElixirNode> branches = section(node, "do").children;
+			for (int i = 0; i + 1 < branches.size(); i++) {
+				ElixirNode guarded = branches.get(i), otherwise = branches.get(i + 1);
+				String pattern = guarded.children.stream().map(function::key).toList().toString();
+				if (guarded.guard == null || otherwise.guard != null || !pattern.equals(otherwise.children.stream().map(function::key).toList().toString())) continue;
+				found.putIfAbsent(function.key(node.child(0)) + " | " + pattern + " | " + function.key(guarded.body) + " | " + function.key(otherwise.body), node);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Transforming list appends and subtracts
+
+	/** an Enum.concat of two lists or an Enum.reject of the members of a list, by the operator, i.e., ++ | a | b, or -- | a | b */
+	private static void enumConcatsAndRejects(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (isRemoteCall(node, "Enum", "concat") && node.children.size() == 2) {
+				found.putIfAbsent("++ | " + function.key(node.child(0)) + " | " + function.key(node.child(1)), node);
+			}
+			if (isRemoteCall(node, "Enum", "reject") && node.children.size() == 2) {
+				String lambda = lambda(function, node.child(1));
+				//&Enum.member?(b, &1), fn x -> Enum.member?(b, x) end or fn x -> x in b end
+				java.util.regex.Matcher member = java.util.regex.Pattern.compile("1 \\| Enum\\.member\\?\\((.+),\\$1\\)").matcher(lambda != null ? lambda : "");
+				java.util.regex.Matcher in = java.util.regex.Pattern.compile("1 \\| \\$1 in (.+)").matcher(lambda != null ? lambda : "");
+				String subtracted = member.matches() ? member.group(1) : in.matches() ? in.group(1) : null;
+				if (subtracted != null) found.putIfAbsent("-- | " + function.key(node.child(0)) + " | " + subtracted, node);
+			}
+		}
+	}
+
+	private static void listOperators(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.isBinary("++") || node.isBinary("--")) {
+				found.putIfAbsent(node.value + " | " + function.key(node.child(0)) + " | " + function.key(node.child(1)), node);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Improving list appending performance
+
+	/** a list ++ a list of one element, at its tail, or at its head, by the list and the element */
+	private static void listAppends(Function function, Map<String, ElixirNode> found, boolean head) {
+		for (ElixirNode node : function.nodes) {
+			if (!node.isBinary("++")) continue;
+			ElixirNode single = head ? node.child(0) : node.child(1);
+			ElixirNode list = head ? node.child(1) : node.child(0);
+			if (single.kind == Kind.LIST && single.children.size() == 1 && single.child(0).kind != Kind.KW_LIST && list.kind != Kind.LIST) {
+				found.putIfAbsent(function.key(list) + " | " + function.key(single.child(0)), node);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Replace pipeline with a function
+
+	/** the application of a remote function to a value, piped or as its first argument, i.e., Enum.count(list, f) or list |> Enum.count(f) */
+	private record Application(String function, ElixirNode input, List<ElixirNode> arguments) {}
+
+	private static Application application(ElixirNode node) {
+		if (node == null) return null;
+		if (node.isBinary("|>")) {
+			ElixirNode call = node.child(1);
+			if (call == null || call.kind != Kind.CALL || call.receiver == null || call.receiver.kind != Kind.ALIAS || call.anonymous) return null;
+			return new Application(call.receiver.value + "." + call.value, node.child(0), call.children);
+		}
+		if (node.kind == Kind.CALL && node.receiver != null && node.receiver.kind == Kind.ALIAS && !node.anonymous && !node.children.isEmpty()) {
+			return new Application(node.receiver.value + "." + node.value, node.child(0), node.children.subList(1, node.children.size()));
+		}
+		return null;
+	}
+
+	/** a pipeline of two functions that one function does, by that function and its arguments, i.e., Enum.count | list | f for list |> Enum.filter(f) |> Enum.count() */
+	private static void replaceablePipelines(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			Application second = application(node);
+			if (second == null) continue;
+			ElixirNode parent = function.parent(node);
+			//only a piped call or a call that is not a step of a pipeline
+			if (node.kind == Kind.CALL && parent != null && parent.isBinary("|>")) continue;
+			if (second.function().endsWith("DateTime.truncate") && second.arguments().size() == 1) {
+				//DateTime.utc_now() |> DateTime.truncate(precision) is DateTime.utc_now(precision)
+				ElixirNode now = second.input();
+				String module = second.function().substring(0, second.function().lastIndexOf('.'));
+				if (now.kind == Kind.CALL && now.receiver != null && now.receiver.kind == Kind.ALIAS && now.receiver.value.equals(module)
+						&& now.value.equals("utc_now") && now.children.isEmpty()) {
+					found.putIfAbsent(module + ".utc_now | " + function.key(second.arguments().get(0)), node);
+				}
+				continue;
+			}
+			Application first = application(second.input());
+			if (first == null || first.arguments().size() != 1) continue;
+			String input = function.key(first.input());
+			String f = function.key(first.arguments().get(0));
+			if (first.function().equals("Enum.filter") && second.function().equals("Enum.count") && second.arguments().isEmpty()) {
+				found.putIfAbsent("Enum.count | " + input + " | " + f, node);
+			}
+			else if (first.function().equals("Enum.map") && second.function().equals("Enum.into") && second.arguments().size() == 1) {
+				found.putIfAbsent("Enum.into | " + input + " | " + function.key(second.arguments().get(0)) + " | " + f, node);
+			}
+			else if (first.function().equals("Enum.map") && second.function().equals("Enum.join") && second.arguments().size() <= 1) {
+				String joiner = second.arguments().isEmpty() ? "\"\"" : function.key(second.arguments().get(0));
+				found.putIfAbsent("Enum.map_join | " + input + " | " + joiner + " | " + f, node);
+			}
+		}
+	}
+
+	/** Enum.count/2, Enum.into/3, Enum.map_join and DateTime.utc_now/1, by the function and its arguments */
+	private static void replacingFunctions(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if ((isRemoteCall(node, "DateTime", "utc_now") || isRemoteCall(node, "NaiveDateTime", "utc_now")) && node.children.size() == 1) {
+				found.putIfAbsent(node.receiver.value + ".utc_now | " + function.key(node.child(0)), node);
+				continue;
+			}
+			Application application = application(node);
+			if (application == null) continue;
+			ElixirNode parent = function.parent(node);
+			if (node.kind == Kind.CALL && parent != null && parent.isBinary("|>")) continue;
+			String input = function.key(application.input());
+			List<String> arguments = application.arguments().stream().map(function::key).toList();
+			switch (application.function()) {
+				case "Enum.count" -> {
+					if (arguments.size() == 1) found.putIfAbsent("Enum.count | " + input + " | " + arguments.get(0), node);
+				}
+				case "Enum.into" -> {
+					if (arguments.size() == 2) found.putIfAbsent("Enum.into | " + input + " | " + arguments.get(0) + " | " + arguments.get(1), node);
+				}
+				case "Enum.map_join" -> {
+					if (arguments.size() == 1) found.putIfAbsent("Enum.map_join | " + input + " | \"\" | " + arguments.get(0), node);
+					if (arguments.size() == 2) found.putIfAbsent("Enum.map_join | " + input + " | " + arguments.get(0) + " | " + arguments.get(1), node);
+				}
+				default -> {
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- From meta to normal function application
+
+	/** an apply of a module, a function name and a list of arguments, by the call it makes, i.e., Enum.sort([4, 3]) for apply(Enum, :sort, [[4, 3]]) */
+	private static void applies(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (!(isLocalCall(node, "apply") || isRemoteCall(node, "Kernel", "apply")) || node.children.size() != 3) continue;
+			ElixirNode name = node.child(1), arguments = node.child(2);
+			if (name.kind != Kind.ATOM || !name.value.matches(":[a-z_][A-Za-z0-9_?!]*") || arguments.kind != Kind.LIST) continue;
+			List<String> keys = arguments.children.stream().map(function::key).toList();
+			found.putIfAbsent(function.key(node.child(0)) + "." + name.value.substring(1) + "(" + String.join(",", keys) + ")", node);
+		}
+	}
+
+	private static void remoteCalls(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind == Kind.CALL && node.receiver != null && !node.anonymous) {
+				ElixirNode parent = function.parent(node);
+				if (parent != null && parent.isBinary("|>") && parent.child(1) == node) continue;
+				String call = call(function, node, null);
+				if (call != null) found.putIfAbsent(call, node);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Remove unnecessary calls to length/1
+
+	/** whether a guard checks that the list of a parameter is empty or not with length/1, i.e., length(list) == 0 */
+	private static String lengthCheck(ElixirNode guard, String parameter) {
+		if (guard == null || guard.kind != Kind.BINARY || guard.children.size() != 2) return null;
+		ElixirNode left = guard.child(0), right = guard.child(1);
+		boolean lengthLeft = isLocalCall(left, "length") && left.children.size() == 1 && left.child(0).kind == Kind.VAR && left.child(0).value.equals(parameter);
+		boolean zeroRight = right.kind == Kind.NUMBER && right.value.equals("0");
+		if (!lengthLeft || !zeroRight) return null;
+		return switch (guard.value) {
+			case "==", "===", "<=" -> "empty";
+			case "!=", "!==", ">" -> "non-empty";
+			default -> null;
+		};
+	}
+
+	/** a clause that checks the list of a parameter with length/1 in its guard, by the position of the parameter, the check and the body */
+	private static void lengthGuards(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			List<ElixirNode> parameters = parameters(clause);
+			for (int i = 0; i < parameters.size(); i++) {
+				if (parameters.get(i).kind != Kind.VAR) continue;
+				String check = lengthCheck(guard(clause), parameters.get(i).value);
+				if (check != null) found.putIfAbsent(i + " | " + check + " | " + function.key(section(clause, "do")), clause);
+			}
+		}
+	}
+
+	/** a clause that matches an empty list [] or a non-empty list [_ | _] with a parameter, by its position, the check and the body */
+	private static void listPatterns(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			if (guard(clause) != null) continue;
+			List<ElixirNode> parameters = parameters(clause);
+			for (int i = 0; i < parameters.size(); i++) {
+				ElixirNode parameter = parameters.get(i);
+				String check = null;
+				if (parameter.kind == Kind.LIST && parameter.children.isEmpty()) check = "empty";
+				else if (parameter.kind == Kind.LIST && parameter.children.size() == 1 && parameter.child(0).isBinary("|")) check = "non-empty";
+				if (check != null) found.putIfAbsent(i + " | " + check + " | " + function.key(section(clause, "do")), clause);
+			}
+		}
 	}
 }

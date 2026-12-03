@@ -31,7 +31,11 @@ public class TestElixirCatalogRefactorings {
 			RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER, RefactoringType.FUNCTION_CLAUSES_TO_CASE_CLAUSES,
 			RefactoringType.STRUCT_GUARD_TO_MATCHING, RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION,
 			RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION,
-			RefactoringType.SIMPLIFY_LIST_COMPREHENSION);
+			RefactoringType.SIMPLIFY_LIST_COMPREHENSION, RefactoringType.MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING,
+			RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, RefactoringType.ELIMINATE_SINGLE_BRANCH,
+			RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS,
+			RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION,
+			RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, RefactoringType.REMOVE_UNNECESSARY_LENGTH);
 
 	private static List<Refactoring> detect(String before, String after) throws Exception {
 		UMLModel model1 = new UMLModelASTReader(Map.of("lib/example.ex", before), Set.of(""), false).getUmlModel();
@@ -58,7 +62,17 @@ public class TestElixirCatalogRefactorings {
 			Map.entry(RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION, "Turning anonymous into local functions"),
 			Map.entry(RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, "Transform to list comprehension"),
 			Map.entry(RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION, "Nested list functions to comprehension"),
-			Map.entry(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "List comprehension simplifications"));
+			Map.entry(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "List comprehension simplifications"),
+			Map.entry(RefactoringType.MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING, "Moving \"with\" clauses without pattern matching"),
+			Map.entry(RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, "Remove redundant last clause in \"with\""),
+			Map.entry(RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, "Move expression out of case"),
+			Map.entry(RefactoringType.ELIMINATE_SINGLE_BRANCH, "Eliminate single branch"),
+			Map.entry(RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, "Replace a nested conditional in a \"case\" statement with guards"),
+			Map.entry(RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS, "Transforming list appends and subtracts"),
+			Map.entry(RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, "Improving list appending performance"),
+			Map.entry(RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, "Replace pipeline with a function"),
+			Map.entry(RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, "From meta to normal function application"),
+			Map.entry(RefactoringType.REMOVE_UNNECESSARY_LENGTH, "Remove unnecessary calls to length/1"));
 
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
@@ -658,6 +672,367 @@ public class TestElixirCatalogRefactorings {
 				  def doubled(list), do: Enum.map(list, &triple/1)
 
 				  def squares(list), do: for x <- list, do: x * x * x
+				end
+				""";
+		assertNoCatalogRefactoring(detect(before, after));
+	}
+
+	// ---------------------------------------------------------------- batch 3: with, case, list operators, pipelines, apply, length/1
+
+	@Test
+	public void testMoveWithClausesWithoutPatternMatching() throws Exception {
+		String before = """
+				defmodule Users do
+				  def create do
+				    with ref = make_ref(),
+				         {:ok, user} <- User.create(ref),
+				         :ok <- send_email(user),
+				         Logger.debug("Created user: #{inspect(user)}") do
+				      user
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Users do
+				  def create do
+				    ref = make_ref()
+				    with {:ok, user} <- User.create(ref),
+				         :ok <- send_email(user) do
+				      Logger.debug("Created user: #{inspect(user)}")
+				      user
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.MOVE_WITH_CLAUSES_WITHOUT_PATTERN_MATCHING, "with ref = make_ref(),", "with {:ok, user} <- User.create(ref),");
+	}
+
+	@Test
+	public void testRemoveRedundantLastClauseInWith() throws Exception {
+		String before = """
+				defmodule Channel do
+				  def fetch_upload_config(socket, name) do
+				    with {:ok, uploads} <- Map.fetch(socket.assigns, :uploads),
+				         {:ok, conf} <- Map.fetch(uploads, name) do
+				      {:ok, conf}
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Channel do
+				  def fetch_upload_config(socket, name) do
+				    with {:ok, uploads} <- Map.fetch(socket.assigns, :uploads) do
+				      Map.fetch(uploads, name)
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REMOVE_REDUNDANT_LAST_CLAUSE_IN_WITH, "fetch_upload_config");
+	}
+
+	@Test
+	public void testMoveExpressionOutOfCase() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(confirm, list) do
+				    case confirm do
+				      true  ->  value = Enum.at(list, 0)
+				                Integer.is_odd(value)
+				      false ->  value = Enum.at(list, length(list)-1)
+				                Integer.is_odd(value)
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(confirm, list) do
+				    value = case confirm do
+				              true  ->  Enum.at(list, 0)
+				              false ->  Enum.at(list, length(list)-1)
+				            end
+				    Integer.is_odd(value)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.MOVE_EXPRESSION_OUT_OF_CASE, "Integer.is_odd(value) end", "false -> Enum.at(list, length(list)-1) end");
+	}
+
+	@Test
+	public void testEliminateSingleBranch() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def qux(value) do
+				    case value do
+				      {:ok, v1, v2} -> (v1 + v1) * v2
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def qux(value) do
+				    {:ok, v1, v2} = value
+				    (v1 + v1) * v2
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.ELIMINATE_SINGLE_BRANCH, "case value do", "{:ok, v1, v2} = value");
+	}
+
+	@Test
+	public void testReplaceNestedConditionalInCaseWithGuards() throws Exception {
+		String before = """
+				defmodule Files do
+				  def open(path, modes) do
+				    case :file.open(path, modes) do
+				      {:ok, device} -> if :strip_bom in modes, do: strip_bom(device), else: device
+				      {:error, reason} -> raise(File.Error, reason)
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Files do
+				  def open(path, modes) do
+				    strip_bom? = :strip_bom in modes
+				    case :file.open(path, modes) do
+				      {:ok, device} when strip_bom? -> strip_bom(device)
+				      {:ok, device} -> device
+				      {:error, reason} -> raise(File.Error, reason)
+				    end
+				  end
+				end
+				""";
+		List<Refactoring> refactorings = detect(before, after);
+		//the condition is also extracted to a variable, as in the example of the catalog
+		assertOnly(refactorings, RefactoringType.REPLACE_NESTED_CONDITIONAL_IN_CASE_WITH_GUARDS, "if :strip_bom in modes", "{:ok, device} when strip_bom? -> strip_bom(device)");
+	}
+
+	@Test
+	public void testTransformListAppendsAndSubtracts() throws Exception {
+		String before = """
+				defmodule Lists do
+				  def joined(a, b), do: Enum.concat(a, b)
+				  def without(a, b), do: Enum.reject(a, &(Enum.member?(b, &1)))
+				end
+				""";
+		String after = """
+				defmodule Lists do
+				  def joined(a, b), do: a ++ b
+				  def without(a, b), do: a -- b
+				end
+				""";
+		assertAll(detect(before, after), RefactoringType.TRANSFORM_LIST_APPENDS_AND_SUBTRACTS, 2, "Enum.");
+	}
+
+	@Test
+	public void testImproveListAppendingPerformance() throws Exception {
+		String before = """
+				defmodule Lists do
+				  def add(list, new_element) do
+				    new_list = list ++ [new_element]
+				    Enum.count(new_list)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Lists do
+				  def add(list, new_element) do
+				    new_list = [new_element] ++ list
+				    Enum.count(new_list)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.IMPROVE_LIST_APPENDING_PERFORMANCE, "list ++ [new_element]", "[new_element] ++ list");
+	}
+
+	@Test
+	public void testReplacePipelineWithFunction() throws Exception {
+		String before = """
+				defmodule Numbers do
+				  def multiples_of_three(list) do
+				    list
+				    |> Enum.filter(&(rem(&1, 3) == 0))
+				    |> Enum.count()
+				  end
+
+				  def names(users), do: users |> Enum.map(& &1.name) |> Enum.join(", ")
+				  def stamp, do: DateTime.utc_now() |> DateTime.truncate(:second)
+				end
+				""";
+		String after = """
+				defmodule Numbers do
+				  def multiples_of_three(list) do
+				    Enum.count(list, &(rem(&1, 3) == 0))
+				  end
+
+				  def names(users), do: Enum.map_join(users, ", ", & &1.name)
+				  def stamp, do: DateTime.utc_now(:second)
+				end
+				""";
+		assertAll(detect(before, after), RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, 3);
+	}
+
+	@Test
+	public void testReplaceMetaWithNormalFunctionApplication() throws Exception {
+		String before = """
+				defmodule Sorter do
+				  def sorted, do: apply(Enum, :sort, [[4, 3, 2, 1]])
+				end
+				""";
+		String after = """
+				defmodule Sorter do
+				  def sorted, do: Enum.sort([4, 3, 2, 1])
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, "apply(Enum, :sort, [[4, 3, 2, 1]])", "Enum.sort([4, 3, 2, 1])");
+	}
+
+	@Test
+	public void testRemoveUnnecessaryLength() throws Exception {
+		String before = """
+				defmodule Bar do
+				  def foo(list) when length(list) == 0 do
+				    :empty_list
+				  end
+
+				  def foo(list) when length(list) != 0 do
+				    :non_empty_list
+				  end
+				end
+				""";
+		String after = """
+				defmodule Bar do
+				  def foo([]) do
+				    :empty_list
+				  end
+
+				  def foo([_|_]) do
+				    :non_empty_list
+				  end
+				end
+				""";
+		List<Refactoring> refactorings = detect(before, after);
+		assertAll(refactorings, RefactoringType.REMOVE_UNNECESSARY_LENGTH, 2, "length(list)");
+		//the parameter that no clause names any more is not a renamed parameter
+		assertTrue(refactorings.stream().noneMatch(r -> r.getRefactoringType() == RefactoringType.RENAME_PARAMETER), refactorings.toString());
+	}
+
+	@Test
+	public void testParameterThatNoClauseNamesIsNotRenamed() throws Exception {
+		String before = """
+				defmodule Kinds do
+				  def kind(n) do
+				    case n do
+				      0 -> :zero
+				      _ -> :other
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Kinds do
+				  def kind(0), do: :zero
+				  def kind(_), do: :other
+				end
+				""";
+		List<Refactoring> refactorings = detect(before, after);
+		assertOnly(refactorings, RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER);
+		assertTrue(refactorings.stream().noneMatch(r -> r.getRefactoringType() == RefactoringType.RENAME_PARAMETER), refactorings.toString());
+	}
+
+	@Test
+	public void testBatch3ChangedCodeIsNotARefactoring() throws Exception {
+		//each form is gone, but the code after does something else
+		String before = """
+				defmodule Changed do
+				  def create do
+				    with ref = make_ref(), {:ok, user} <- User.create(ref) do
+				      user
+				    end
+				  end
+
+				  def config(socket, name) do
+				    with {:ok, uploads} <- Map.fetch(socket, :uploads),
+				         {:ok, conf} <- Map.fetch(uploads, name) do
+				      {:ok, conf}
+				    end
+				  end
+
+				  def odd(confirm, list) do
+				    case confirm do
+				      true -> value = Enum.at(list, 0)
+				              Integer.is_odd(value)
+				      false -> value = Enum.at(list, -1)
+				               Integer.is_odd(value)
+				    end
+				  end
+
+				  def qux(value) do
+				    case value do
+				      {:ok, v1, v2} -> v1 * v2
+				    end
+				  end
+
+				  def open(result, modes) do
+				    case result do
+				      {:ok, device} -> if :bom in modes, do: strip(device), else: device
+				      {:error, reason} -> raise(File.Error, reason)
+				    end
+				  end
+
+				  def joined(a, b), do: Enum.concat(a, b)
+				  def add(list, x), do: list ++ [x]
+				  def count(list), do: list |> Enum.filter(&(&1 > 0)) |> Enum.count()
+				  def sorted, do: apply(Enum, :sort, [[2, 1]])
+				  def foo(list) when length(list) == 0, do: :empty
+				  def foo(list), do: :other
+				end
+				""";
+		String after = """
+				defmodule Changed do
+				  def create do
+				    with {:ok, user} <- User.create(nil) do
+				      user
+				    end
+				  end
+
+				  def config(socket, name) do
+				    with {:ok, uploads} <- Map.fetch(socket, :uploads) do
+				      Map.fetch(uploads, :default)
+				    end
+				  end
+
+				  def odd(confirm, list) do
+				    value = case confirm do
+				              true -> Enum.at(list, 0)
+				              false -> Enum.at(list, -1)
+				            end
+				    Integer.is_even(value)
+				  end
+
+				  def qux(value) do
+				    {:ok, v1, v2} = value
+				    v1 + v2
+				  end
+
+				  def open(result, modes) do
+				    case result do
+				      {:ok, device} when :bom in modes -> device
+				      {:ok, device} -> strip(device)
+				      {:error, reason} -> raise(File.Error, reason)
+				    end
+				  end
+
+				  def joined(a, b), do: b ++ a
+				  def add(list, x), do: [x, x] ++ list
+				  def count(list), do: Enum.count(list, &(&1 < 0))
+				  def sorted, do: Enum.reverse([2, 1])
+				  def foo([]), do: :none
+				  def foo(list), do: :other
 				end
 				""";
 		assertNoCatalogRefactoring(detect(before, after));
