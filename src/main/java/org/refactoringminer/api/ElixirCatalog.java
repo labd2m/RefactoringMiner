@@ -1,0 +1,74 @@
+package org.refactoringminer.api;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
+
+import gr.uom.java.xmi.diff.CodeRange;
+
+/**
+ * The names of the refactorings of the catalog of Elixir refactorings (https://github.com/lucasvegi/Elixir-Refactorings),
+ * for the refactorings detected in Elixir files, i.e., an Extract Attribute of a module attribute is an Extract constant.
+ */
+public class ElixirCatalog {
+
+	private static final Map<RefactoringType, String> NAMES = new EnumMap<>(RefactoringType.class);
+
+	static {
+		//the refactorings of the catalog that are detected with a type of their own
+		NAMES.put(RefactoringType.TRANSFORM_NESTED_IF_INTO_COND, "Transform nested \"if\" statements into a \"cond\"");
+		NAMES.put(RefactoringType.TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE, "Transform \"if\" statements using pattern matching into a \"case\"");
+		NAMES.put(RefactoringType.TRANSFORM_NEGATED_UNLESS_INTO_IF, "Transform \"unless\" with negated conditions into \"if\"");
+		NAMES.put(RefactoringType.REMOVE_SINGLE_PIPE, "Remove single pipe");
+		NAMES.put(RefactoringType.REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START, "Replace function call with raw value in a pipeline start");
+		NAMES.put(RefactoringType.REPLACE_ENUM_WITH_STREAM, "Replace \"Enum\" collections with \"Stream\"");
+		NAMES.put(RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, "Default value for an absent key in a Map");
+		NAMES.put(RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS, "Simplifying checks by using truthness condition");
+		NAMES.put(RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, "Reducing a boolean equality expression");
+		//the refactorings of the catalog that are detected with a type shared with the other languages
+		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
+		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");
+		NAMES.put(RefactoringType.RENAME_PARAMETER, "Rename an identifier");
+		NAMES.put(RefactoringType.RENAME_ATTRIBUTE, "Rename an identifier");
+		NAMES.put(RefactoringType.RENAME_CLASS, "Rename an identifier");
+		NAMES.put(RefactoringType.MOVE_RENAME_CLASS, "Rename an identifier");
+		NAMES.put(RefactoringType.MOVE_OPERATION, "Moving a definition");
+		NAMES.put(RefactoringType.MOVE_AND_RENAME_OPERATION, "Moving a definition");
+		NAMES.put(RefactoringType.ADD_PARAMETER, "Add or remove a parameter");
+		NAMES.put(RefactoringType.REMOVE_PARAMETER, "Add or remove a parameter");
+		NAMES.put(RefactoringType.REORDER_PARAMETER, "Reorder parameter");
+		NAMES.put(RefactoringType.EXTRACT_OPERATION, "Extract function");
+		NAMES.put(RefactoringType.INLINE_OPERATION, "Inline function");
+		NAMES.put(RefactoringType.EXTRACT_ATTRIBUTE, "Extract constant");
+		NAMES.put(RefactoringType.INLINE_VARIABLE, "Temporary variable elimination");
+		NAMES.put(RefactoringType.EXTRACT_VARIABLE, "Extract expressions");
+		NAMES.put(RefactoringType.SPLIT_CLASS, "Splitting a large module");
+		NAMES.put(RefactoringType.EXTRACT_CLASS, "Splitting a large module");
+		NAMES.put(RefactoringType.MOVE_CLASS, "Move file");
+		NAMES.put(RefactoringType.MOVE_SOURCE_FOLDER, "Move file");
+		NAMES.put(RefactoringType.MERGE_OPERATION, "Merging multiple definitions");
+		NAMES.put(RefactoringType.SPLIT_OPERATION, "Splitting a definition");
+	}
+
+	private static boolean isElixirFile(String filePath) {
+		return filePath != null && (filePath.endsWith(".ex") || filePath.endsWith(".exs"));
+	}
+
+	/** the name in the catalog of a refactoring of Elixir code, or empty for another language or a refactoring that is not in the catalog */
+	public static Optional<String> nameOf(Refactoring refactoring) {
+		String name = NAMES.get(refactoring.getRefactoringType());
+		if (name == null) return Optional.empty();
+		try {
+			for (CodeRange range : refactoring.leftSide()) {
+				if (isElixirFile(range.getFilePath())) return Optional.of(name);
+			}
+			for (CodeRange range : refactoring.rightSide()) {
+				if (isElixirFile(range.getFilePath())) return Optional.of(name);
+			}
+		}
+		catch (RuntimeException e) {
+			//a refactoring without code ranges
+		}
+		return Optional.empty();
+	}
+}

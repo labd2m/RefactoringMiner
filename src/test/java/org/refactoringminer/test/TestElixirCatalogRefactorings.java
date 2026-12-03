@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.refactoringminer.api.ElixirCatalog;
 import org.refactoringminer.api.Refactoring;
 import org.refactoringminer.api.RefactoringType;
 
@@ -34,6 +36,18 @@ public class TestElixirCatalogRefactorings {
 	}
 
 	/** the refactoring of the type is detected once, with the fragments in its description, and no other refactoring of the catalog is */
+	/** the names of the catalog, as written in it */
+	private static final Map<RefactoringType, String> CATALOG_NAMES = Map.of(
+			RefactoringType.TRANSFORM_NESTED_IF_INTO_COND, "Transform nested \"if\" statements into a \"cond\"",
+			RefactoringType.TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE, "Transform \"if\" statements using pattern matching into a \"case\"",
+			RefactoringType.TRANSFORM_NEGATED_UNLESS_INTO_IF, "Transform \"unless\" with negated conditions into \"if\"",
+			RefactoringType.REMOVE_SINGLE_PIPE, "Remove single pipe",
+			RefactoringType.REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START, "Replace function call with raw value in a pipeline start",
+			RefactoringType.REPLACE_ENUM_WITH_STREAM, "Replace \"Enum\" collections with \"Stream\"",
+			RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, "Default value for an absent key in a Map",
+			RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS, "Simplifying checks by using truthness condition",
+			RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, "Reducing a boolean equality expression");
+
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
 		assertEquals(1, catalog.size(), "expected one " + type + " in " + refactorings);
@@ -42,6 +56,9 @@ public class TestElixirCatalogRefactorings {
 		for (String fragment : fragments) {
 			assertTrue(refactoring.toString().contains(fragment), fragment + " not in " + refactoring);
 		}
+		//the refactoring is shown with its name in the catalog
+		assertEquals(Optional.of(CATALOG_NAMES.get(type)), ElixirCatalog.nameOf(refactoring));
+		assertTrue(refactoring.toJSON().contains("\"catalogName\": \"" + CATALOG_NAMES.get(type).replace("\"", "\\\"") + "\""), refactoring.toJSON());
 	}
 
 	private static void assertNoCatalogRefactoring(List<Refactoring> refactorings) {
@@ -315,8 +332,37 @@ public class TestElixirCatalogRefactorings {
 				end
 				""";
 		List<Refactoring> refactorings = detect(before, after);
-		assertTrue(refactorings.stream().anyMatch(r -> r.getRefactoringType() == RefactoringType.EXTRACT_ATTRIBUTE && r.toString().contains("pi")),
-				"Extract Attribute pi not found in " + refactorings);
+		Refactoring extract = refactorings.stream().filter(r -> r.getRefactoringType() == RefactoringType.EXTRACT_ATTRIBUTE && r.toString().contains("pi"))
+				.findFirst().orElseThrow(() -> new AssertionError("Extract Attribute pi not found in " + refactorings));
+		assertEquals(Optional.of("Extract constant"), ElixirCatalog.nameOf(extract));
+		assertTrue(extract.toJSON().contains("(Elixir catalog: Extract constant)"), extract.toJSON());
+	}
+
+	@Test
+	public void testCatalogNamesOfSharedTypes() throws Exception {
+		//a type shared with the other languages has the name of the catalog in Elixir code only
+		String before = """
+				defmodule Example do
+				  def foo(value_1, value_2), do: value_1 + value_2
+				  def run(a, b), do: foo(a, b) * 2
+				end
+				""";
+		String after = before.replace("foo", "sum");
+		Refactoring rename = detect(before, after).stream().filter(r -> r.getRefactoringType() == RefactoringType.RENAME_METHOD).findFirst().orElseThrow();
+		assertEquals(Optional.of("Rename an identifier"), ElixirCatalog.nameOf(rename));
+
+		String python = """
+				def foo(value_1, value_2):
+				    return value_1 + value_2
+
+				def run(a, b):
+				    return foo(a, b) * 2
+				""";
+		UMLModel model1 = new UMLModelASTReader(Map.of("example.py", python), Set.of(""), false).getUmlModel();
+		UMLModel model2 = new UMLModelASTReader(Map.of("example.py", python.replace("foo", "sum")), Set.of(""), false).getUmlModel();
+		Refactoring pythonRename = model1.diff(model2).getRefactorings().stream().filter(r -> r.getRefactoringType() == RefactoringType.RENAME_METHOD).findFirst().orElseThrow();
+		assertEquals(Optional.empty(), ElixirCatalog.nameOf(pythonRename));
+		assertTrue(!pythonRename.toJSON().contains("catalogName"), pythonRename.toJSON());
 	}
 
 	// ---------------------------------------------------------------- the code did not change that way

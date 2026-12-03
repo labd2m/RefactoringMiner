@@ -3,6 +3,7 @@ package org.refactoringminer.api;
 import java.io.Serializable;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -121,8 +122,15 @@ public interface Refactoring extends Serializable, CodeRangeProvider {
 		JsonStringEncoder encoder = JsonStringEncoder.getInstance();
 		sb.append("{").append("\n");
 		sb.append("\t").append("\"").append("type").append("\"").append(": ").append("\"").append(getName()).append("\"").append(",").append("\n");
+		//a refactoring of Elixir code also has its name in the catalog of Elixir refactorings, i.e., Extract constant for an Extract Attribute
+		Optional<String> catalogName = ElixirCatalog.nameOf(this);
+		if(catalogName.isPresent()) {
+			sb.append("\t").append("\"").append("catalogName").append("\"").append(": ").append("\"");
+			encoder.quoteAsString(catalogName.get(), sb);
+			sb.append("\"").append(",").append("\n");
+		}
 		sb.append("\t").append("\"").append("description").append("\"").append(": ").append("\"");
-		encoder.quoteAsString(toString().replace('\t', ' '), sb);
+		encoder.quoteAsString(toString().replace('\t', ' ') + (catalogName.isPresent() ? " (Elixir catalog: " + catalogName.get() + ")" : ""), sb);
 		sb.append("\"").append(",").append("\n");
 		sb.append("\t").append("\"").append("markup").append("\"").append(": ").append("\"");
 		encoder.quoteAsString(toMarkupStringWithGitHubLinks(commitURL).replace('\t', ' '), sb);
@@ -138,8 +146,15 @@ public interface Refactoring extends Serializable, CodeRangeProvider {
 		JsonStringEncoder encoder = JsonStringEncoder.getInstance();
 		sb.append("{").append("\n");
 		sb.append("\t").append("\"").append("type").append("\"").append(": ").append("\"").append(getName()).append("\"").append(",").append("\n");
+		//a refactoring of Elixir code also has its name in the catalog of Elixir refactorings, i.e., Extract constant for an Extract Attribute
+		Optional<String> catalogName = ElixirCatalog.nameOf(this);
+		if(catalogName.isPresent()) {
+			sb.append("\t").append("\"").append("catalogName").append("\"").append(": ").append("\"");
+			encoder.quoteAsString(catalogName.get(), sb);
+			sb.append("\"").append(",").append("\n");
+		}
 		sb.append("\t").append("\"").append("description").append("\"").append(": ").append("\"");
-		encoder.quoteAsString(toString().replace('\t', ' '), sb);
+		encoder.quoteAsString(toString().replace('\t', ' ') + (catalogName.isPresent() ? " (Elixir catalog: " + catalogName.get() + ")" : ""), sb);
 		sb.append("\"").append(",").append("\n");
 		sb.append("\t").append("\"").append("leftSideLocations").append("\"").append(": ").append(leftSide()).append(",").append("\n");
 		sb.append("\t").append("\"").append("rightSideLocations").append("\"").append(": ").append(rightSide()).append("\n");

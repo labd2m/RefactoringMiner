@@ -52,6 +52,24 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Simplify Check By Using Truthness Condition | `if is_nil(x), do: d, else: x` | `x \|\| d` |
 | Reduce Boolean Equality Expression | `x == a or x == b` | `x in [a, b]` |
 
+In the JSON output (and in the descriptions of the MCP server), a refactoring of Elixir code also has its name in the catalog, in a `catalogName` field and at the end of its description, i.e., `"catalogName": "Extract constant"` and `Extract Attribute pi in class Circle (Elixir catalog: Extract constant)`. The refactorings of the catalog that RefactoringMiner detects with a type shared with the other languages are named after the catalog too:
+
+| Catalog | RefactoringMiner type |
+|:--|:--|
+| Rename an identifier | Rename Method, Rename Variable, Rename Parameter, Rename Attribute, Rename Class, Move And Rename Class |
+| Moving a definition | Move Method, Move And Rename Method |
+| Add or remove a parameter | Add Parameter, Remove Parameter |
+| Reorder parameter | Reorder Parameter |
+| Extract function | Extract Method |
+| Inline function | Inline Method |
+| Extract constant | Extract Attribute |
+| Temporary variable elimination | Inline Variable |
+| Extract expressions | Extract Variable |
+| Splitting a large module | Split Class, Extract Class |
+| Move file | Move Class, Move Source Folder |
+| Merging multiple definitions | Merge Method |
+| Splitting a definition | Split Method |
+
 To run the Elixir tests:
 ```shell
 ./gradlew test --tests '*Elixir*'
