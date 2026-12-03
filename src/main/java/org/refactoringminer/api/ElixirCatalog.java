@@ -43,6 +43,16 @@ public class ElixirCatalog {
 		NAMES.put(RefactoringType.REPLACE_PIPELINE_WITH_FUNCTION, "Replace pipeline with a function");
 		NAMES.put(RefactoringType.REPLACE_META_WITH_NORMAL_FUNCTION_APPLICATION, "From meta to normal function application");
 		NAMES.put(RefactoringType.REMOVE_UNNECESSARY_LENGTH, "Remove unnecessary calls to length/1");
+		NAMES.put(RefactoringType.REMOVE_IMPORT, "Remove import attributes");
+		NAMES.put(RefactoringType.INTRODUCE_IMPORT, "Introduce import");
+		NAMES.put(RefactoringType.ADD_FUNCTION_SPECIFICATION, "Typing parameters and return values");
+		NAMES.put(RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, "Equality guard to pattern matching");
+		NAMES.put(RefactoringType.SIMPLIFY_GUARD_SEQUENCE, "Simplifying guard sequences");
+		NAMES.put(RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS, "Struct field access elimination");
+		NAMES.put(RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, "Simplifying pattern matching with nested structs");
+		NAMES.put(RefactoringType.INTRODUCE_ENUM_MAP, "Introduce Enum.map/2");
+		NAMES.put(RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, "Merging match expressions into a list pattern");
+		NAMES.put(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "Remove nested conditional statements in function calls");
 		//the refactorings of the catalog that are detected with a type shared with the other languages
 		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
 		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");

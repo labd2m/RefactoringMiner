@@ -69,6 +69,18 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Replace Pipeline With Function | `list \|> Enum.filter(f) \|> Enum.count()`, `map \|> join`, `map \|> into`, `utc_now() \|> truncate(p)` | `Enum.count(list, f)`, `Enum.map_join`, `Enum.into/3`, `utc_now(p)` |
 | Replace Meta With Normal Function Application | `apply(Enum, :sort, [list])` | `Enum.sort(list)` |
 | Remove Unnecessary Length | `def f(list) when length(list) == 0` | `def f([])` (and `[_ \| _]` for `!= 0`) |
+| Remove Import | `import Bar` and `sum(a, b)` | `Bar.sum(a, b)` |
+| Introduce Import | `Bar.sum(a, b)` | `import Bar` and `sum(a, b)` |
+| Add Function Specification | `def solve(a, b, c)` | `@spec solve(number, number, number) :: ...` added to it |
+| Equality Guard To Pattern Matching | `def f(%Order{customer: c} = s) when c == "Jose"` | `def f(%Order{customer: "Jose"} = s)` |
+| Simplify Guard Sequence | `when is_float(f) and f == 81.0`, `when is_list(l) and length(l) > 2` | `when f === 81.0`, `when length(l) > 2` |
+| Eliminate Struct Field Access | `def f(%Order{} = s) when s.total >= 100.0` | `def f(%Order{total: t} = s) when t >= 100.0` |
+| Simplify Nested Struct Matching | `def f(%Post{comment: %Comment{author: %Author{pet: pet}}}), do: pet` | `def f(%Post{} = post), do: post.comment.author.pet` |
+| Introduce Enum Map | `[merge_sort(a), merge_sort(b)]` | `Enum.map([a, b], &merge_sort/1)` |
+| Merge Matches Into List Pattern | `e1 = f(a)` and `e2 = f(b)` | `[e1, e2] = [f(a), f(b)]` |
+| Remove Nested Conditional In Function Call | `convert(list, case x do ^v -> true; _ -> false end)` | `convert(list, x === v)` |
+
+Remove Import and Introduce Import are reported for the module, once for each import, when a call of an imported function is now qualified with its module (or the reverse). Add Function Specification is reported for a matched function that gets a `@spec` it did not have. A Merge Matches Into List Pattern is also reported by the core of RefactoringMiner as an Inline Variable of each variable, since the variables are not declared one by one any more.
 
 A parameter that no clause of a function names, i.e., the first parameter of `def kind(0)` and `def kind(_)`, has a synthetic name (`__arg1__`), and a Rename Parameter to or from it is not reported, since no identifier was renamed.
 
