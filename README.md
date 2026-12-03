@@ -16,6 +16,7 @@
 |<img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Typescript_logo_2020.svg" alt="TypeScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Create benchmark</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt ="JavaScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Validate precision/recall</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | ✅ | ✅ | <ul><li>- [x] Eclipse CDT Parser</li></ul> |
+|Elixir ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [ ] Create benchmark</li></ul> |
 
 ### Cross-language diff scenarios supported by RefactoringMiner:
 | Languages | Case studies |
@@ -24,6 +25,23 @@
 |<img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt ="JavaScript" width="30"/> → <img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Typescript_logo_2020.svg" alt="TypeScript" width="30"/> | [vuejs/eslint-plugin-vue@7dc4d85](https://github.com/vuejs/eslint-plugin-vue/commit/7dc4d851ef21d5388967ead035e609b5534f1523)<br>[Musish/Musish@8194e52](https://github.com/Musish/Musish/commit/8194e5276709cbbce798262861baf16068520119)<br>[Musish/Musish@eadddbc](https://github.com/Musish/Musish/commit/eadddbcd766ad77b944c9b294cc067ca320c1229)<br>[naver/egjs-view360@9faaf8f](https://github.com/naver/egjs-view360/commit/9faaf8f2b71de1fdba2172eb765b40a1fa2c12db)<br>[iCrawl/yuudachi@e00f37b](https://github.com/iCrawl/yuudachi/commit/e00f37b65545ca82999413f5f38175bfd5dde52e)<br>[algorand/js-algorand-sdk@65ef211](https://github.com/algorand/js-algorand-sdk/commit/65ef211b186ed06110f75ee1afee6ed8cfc16ff6)<br>[zendeskgarden/react-containers@ae86a2d](https://github.com/zendeskgarden/react-containers/commit/ae86a2d419f09e97914e13c6adb77ed77b74dd54)<br>[sqlectron/sqlectron@6d20036](https://github.com/sqlectron/sqlectron/commit/6d20036cf0569b26d0a51a4237b9b23a6ccb5dfd)|
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> → <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | [alexbatalov/fallout2-ce@98c6acb](https://github.com/alexbatalov/fallout2-ce/commit/98c6acbf11c434dea899876d8d195acbc0e9b634)<br>[openpbs/openpbs@f2c5f68](https://github.com/openpbs/openpbs/commit/f2c5f6864cf264ce58d7d97ee948882e0058f4b3)|
 
+### Elixir support:
+RefactoringMiner detects refactorings and generates AST diffs for Elixir source files (`.ex` and `.exs`), using a hand-written lexer and Pratt parser (`extension.base.lang.elixir`) that builds the language-neutral Lang AST (`extension.ast.builder.elixir.ElixirASTBuilder`). The parser never fails on malformed input: it skips what it cannot parse and reports the syntax errors.
+
+How Elixir code is mapped to the model:
+* Each `defmodule`, including nested ones, is a class named with its full module name (i.e., `MyApp.Accounts.User`), whose namespace is its package, so a module keeps its identity when its file moves.
+* The clauses of `def`, `defp`, `defmacro`, `defmacrop`, `defguard`, `defguardp` and `defdelegate` with the same name and arity are one method, whose body is a switch over its clauses; `defp`/`defmacrop` are private.
+* Module attributes (`@timeout 5_000`) and `defstruct`/`defexception` fields are attributes; `@moduledoc`/`@doc` are documentation comments, `@spec` gives the return type and `@impl` is an annotation.
+* `alias`, `import`, `require` and `use` (including `alias MyApp.{A, B}`) are imports.
+* ExUnit `test`, `describe`, `setup`, `setup_all` and `property` blocks are methods named after their description (i.e., `test_get_user_1_returns_the_user`).
+* `if`, `unless`, `case`, `cond`, `with`, `for`, `try`, `receive` and `raise` are statements, and pipes are calls with the piped value as first argument (`user |> Repo.preload(:posts)` is `Repo.preload(user, :posts)`).
+
+Refactorings covered by the Elixir tests (`TestElixirRefactorings`): Rename Method, Extract Method, Move Method between modules, Rename Class (module), Rename Parameter, Rename Variable, Extract Variable, Add Parameter and Rename Attribute (module attribute).
+
+To run the Elixir tests:
+```shell
+./gradlew test --tests '*Elixir*'
+```
 
 ### Open source projects using RefactoringMiner diff tool for code reviews:
 [<img src="https://www.jabref.org/assets/jabref.svg" alt="JabRef" width="30"/>](https://github.com/JabRef/jabref)

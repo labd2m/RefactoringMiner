@@ -61,7 +61,39 @@ public enum OperatorEnum {
 
     // Identity operators
     IS("is", OperatorCategory.IDENTITY),
-    IS_NOT("isnot", OperatorCategory.IDENTITY);
+    IS_NOT("isnot", OperatorCategory.IDENTITY),
+
+    // Elixir operators
+    SHORT_CIRCUIT_AND("&&", OperatorCategory.LOGICAL),
+    SHORT_CIRCUIT_OR("||", OperatorCategory.LOGICAL),
+    BANG("!", OperatorCategory.LOGICAL),
+    STRICT_EQUAL("===", OperatorCategory.COMPARISON),
+    STRICT_NOT_EQUAL("!==", OperatorCategory.COMPARISON),
+    MATCH_REGEX("=~", OperatorCategory.COMPARISON),
+    PIPE("|>", OperatorCategory.ARITHMETIC),
+    RANGE("..", OperatorCategory.ARITHMETIC),
+    LIST_CONCAT_ALT("+++", OperatorCategory.ARITHMETIC),
+    LIST_SUBTRACT_ALT("---", OperatorCategory.ARITHMETIC),
+    WHEN("when", OperatorCategory.LOGICAL),
+    TYPE_OPERATOR("::", OperatorCategory.ARITHMETIC),
+    LEFT_ARROW("<-", OperatorCategory.ASSIGNMENT),
+    DEFAULT_ARGUMENT("\\\\", OperatorCategory.ASSIGNMENT),
+    FAT_ARROW("=>", OperatorCategory.ASSIGNMENT),
+    MATCH("=", OperatorCategory.ASSIGNMENT),
+    BITWISE_AND_ALT("&&&", OperatorCategory.BITWISE),
+    BITWISE_OR_ALT("|||", OperatorCategory.BITWISE),
+    BITWISE_XOR_ALT("^^^", OperatorCategory.BITWISE),
+    BITWISE_NOT_ALT("~~~", OperatorCategory.BITWISE),
+    LEFT_SHIFT_ALT("<<<", OperatorCategory.BITWISE),
+    RIGHT_SHIFT_ALT(">>>", OperatorCategory.BITWISE),
+    CUSTOM_RIGHT_ARROW("~>", OperatorCategory.ARITHMETIC),
+    CUSTOM_LEFT_ARROW("<~", OperatorCategory.ARITHMETIC),
+    CUSTOM_DOUBLE_RIGHT_ARROW("~>>", OperatorCategory.ARITHMETIC),
+    CUSTOM_DOUBLE_LEFT_ARROW("<<~", OperatorCategory.ARITHMETIC),
+    CUSTOM_BOTH_ARROWS("<~>", OperatorCategory.ARITHMETIC),
+    CUSTOM_PIPE_ARROWS("<|>", OperatorCategory.ARITHMETIC),
+    PIN("^", OperatorCategory.ARITHMETIC),
+    CAPTURE("&", OperatorCategory.ARITHMETIC);
 
     private final String symbol;
     private final OperatorCategory category;

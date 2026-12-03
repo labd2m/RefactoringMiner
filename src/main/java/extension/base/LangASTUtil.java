@@ -1,6 +1,7 @@
 package extension.base;
 
 import extension.ast.builder.csharp.CSharpASTBuilder;
+import extension.ast.builder.elixir.ElixirASTBuilder;
 import extension.ast.builder.python.PyASTBuilder;
 import extension.ast.node.LangASTNode;
 import extension.base.lang.csharp.CSharpParser;
@@ -30,6 +31,7 @@ public class LangASTUtil {
         return switch (language) {
             case PYTHON -> getCustomPythonAST(new StringReader(content));
             case CSHARP -> getCustomCSharpAST(new StringReader(content));
+            case ELIXIR -> ElixirASTBuilder.parse(content);
             default -> throw new UnsupportedOperationException("Parser not implemented for language: " + language);
         };
 

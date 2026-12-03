@@ -4,7 +4,7 @@ import gr.uom.java.xmi.Constants;
 
 public class PathFileUtils {
     public static boolean isSupportedFile(String path){
-        return isJavaFile(path) || isPythonFile(path) || isKotlinFile(path) || isTypeScriptFile(path) || isCFile(path) || isCppFile(path);
+        return isJavaFile(path) || isPythonFile(path) || isKotlinFile(path) || isTypeScriptFile(path) || isCFile(path) || isCppFile(path) || isElixirFile(path);
     }
 
     public static boolean isJavaFile(String path){
@@ -13,6 +13,10 @@ public class PathFileUtils {
 
     public static boolean isPythonFile(String path){
         return path.endsWith(".py");
+    }
+
+    public static boolean isElixirFile(String path){
+        return path.endsWith(".ex") || path.endsWith(".exs");
     }
 
     public static boolean isKotlinFile(String path){
@@ -37,7 +41,7 @@ public class PathFileUtils {
 
     public static boolean isLangSupportedFile(String path){
         // Add new languages in the future
-        return isPythonFile(path);
+        return isPythonFile(path) || isElixirFile(path);
     }
 
     public static String filePathWithoutExtension(String path) {
@@ -50,6 +54,9 @@ public class PathFileUtils {
         if (isJavaFile(path))
             return Constants.JAVA;
         else if (isPythonFile(path))
+            return Constants.PYTHON;
+        //Elixir is a dynamic language like Python, whose code is flattened like Python code, and whose types are inferred as Object
+        else if (isElixirFile(path))
             return Constants.PYTHON;
         else if (isKotlinFile(path))
             return Constants.KOTLIN;

@@ -214,8 +214,15 @@ public class LangOperationBody extends OperationBody {
 			child.addExpression(abstractExpression);
 			addStatementInVariableScopes(child);
 			List<LangCaseStatement> switchStatements = switchStatement.getCases();
-			for(LangCaseStatement switchStatement2 : switchStatements)
+			for(LangCaseStatement switchStatement2 : switchStatements) {
 				processStatement(cu, sourceFolder, filePath, child, switchStatement2, fileContent);
+				//the statements of an Elixir clause follow its case, like the statements of a case in a Java switch
+				if(switchStatement2.getClauseBody() != null) {
+					for(LangASTNode clauseStatement : switchStatement2.getClauseBody().getStatements()) {
+						processStatement(cu, sourceFolder, filePath, child, clauseStatement, fileContent);
+					}
+				}
+			}
 		}
 		else if(statement instanceof LangCaseStatement) {
 			LangCaseStatement switchCase = (LangCaseStatement)statement;

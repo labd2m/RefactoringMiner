@@ -868,6 +868,11 @@ public class LangVisitor implements LangASTVisitor {
         if (langCaseStatement.getBody() != null) {
             langCaseStatement.getBody().accept(this);
         }
+        //the statements of an Elixir clause are statements of their own, unless the switch is a value, i.e., x = case y do ... end
+        if (langCaseStatement.getClauseBody() != null &&
+                !(langCaseStatement.getParent() instanceof LangSwitchStatement switchStatement && switchStatement.getParent() instanceof LangBlock)) {
+            langCaseStatement.getClauseBody().accept(this);
+        }
     }
 
 
@@ -1169,6 +1174,8 @@ public class LangVisitor implements LangASTVisitor {
             printer = switch (cu.getLanguage()) {
                 case PYTHON -> new PyASTFlattener(node);
                 case CSHARP -> new CSharpASTFlattener(node);
+                //Elixir is a dynamic language like Python, its code is flattened like Python code
+                case ELIXIR -> new PyASTFlattener(node);
             };
         } else {
             printer = new PyASTFlattener(node);

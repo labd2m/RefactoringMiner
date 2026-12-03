@@ -107,7 +107,10 @@ public class UMLModelAdapter {
             }
 
             // Handle top level methods
-            if (compilationUnit.getMethods().size() > 0 || compilationUnit.getComments().size() > 0 || comments.size() > 0 ||
+            //the code of an Elixir file is in its modules, which hold its imports and comments, and a script may have code outside of the modules
+            boolean elixir = LangSupportedEnum.ELIXIR.equals(compilationUnit.getLanguage());
+            if (elixir ? compilationUnit.getMethods().size() > 0 || compilationUnit.getStatements().size() > 0 :
+                    compilationUnit.getMethods().size() > 0 || compilationUnit.getComments().size() > 0 || comments.size() > 0 ||
                     compilationUnit.getImports().size() > 0 || compilationUnit.getStatements().size() > 0){
                 handleTopLevelMethods(model, filename, compilationUnit, imports, fileContent, comments);
             }
@@ -210,6 +213,13 @@ public class UMLModelAdapter {
                 typeDecl,
                 LocationInfo.CodeElementType.TYPE_DECLARATION);
 
+        //an Elixir module is named with its full name, whose namespace is its package, i.e., MyApp.Accounts for MyApp.Accounts.User,
+        //so that a module keeps its identity when its file moves, and a renamed namespace is a moved module
+        if (LangSupportedEnum.ELIXIR.equals(LangSupportedEnum.fromFileName(filename))) {
+            int lastDot = className.lastIndexOf('.');
+            moduleName = lastDot > 0 ? className.substring(0, lastDot) : "";
+            className = className.substring(lastDot + 1);
+        }
         //handle nested type declarations
         LangASTNode current = typeDecl;
         List<String> parentClassNames = new ArrayList<>();
