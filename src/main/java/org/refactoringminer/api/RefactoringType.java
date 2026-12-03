@@ -167,7 +167,20 @@ public enum RefactoringType {
 	INTRODUCE_OVERLOADING("Introduce Overloading", "Introduce Overloading (.+) to (.+) in method (.+) from class (.+)"),
 	REUSE_STATIC_STRUCTURE("Reuse Static Structure", "Reuse Static Structure (.+) to (.+) in method (.+) from class (.+)"),
 	WIDEN_DEFINITION_SCOPE("Widen Definition Scope", "Widen Definition Scope (.+) to (.+) in method (.+) from class (.+)"),
-	CONVERT_CLOSURE("Convert Closure", "Convert Closure (.+) to (.+) in method (.+) from class (.+)");
+	CONVERT_CLOSURE("Convert Closure", "Convert Closure (.+) to (.+) in method (.+) from class (.+)"),
+	DEFINE_MAP_SUBSET("Define Map Subset", "Define Map Subset (.+) to (.+) in method (.+) from class (.+)"),
+	MODIFY_MAP_KEYS("Modify Map Keys", "Modify Map Keys (.+) to (.+) in method (.+) from class (.+)"),
+	PIPELINE_USING_WITH("Pipeline Using With", "Pipeline Using With (.+) to (.+) in method (.+) from class (.+)"),
+	GROUP_PARAMETERS_IN_TUPLE("Group Parameters In Tuple", "Group Parameters In Tuple (.+) to (.+) in method (.+) from class (.+)"),
+	INLINE_MACRO("Inline Macro", "Inline Macro (.+) to (.+) in method (.+) from class (.+)"),
+	TUPLE_TO_STRUCT("Tuple To Struct", "Tuple To Struct (.+) to (.+) in method (.+) from class (.+)"),
+	GUARDS_TO_CONDITIONALS("Guards To Conditionals", "Guards To Conditionals (.+) to (.+) in method (.+) from class (.+)"),
+	ADD_TYPE_DECLARATION("Add Type Declaration", "Add Type Declaration (.+) to (.+) in class (.+)"),
+	INTRODUCE_PROCESS("Introduce Process", "Introduce Process (.+) to (.+) in method (.+) from class (.+)"),
+	ADD_TAG_TO_MESSAGES("Add Tag To Messages", "Add Tag To Messages (.+) to (.+) in method (.+) from class (.+)"),
+	REGISTER_PROCESS("Register Process", "Register Process (.+) to (.+) in method (.+) from class (.+)"),
+	EXTRACT_BEHAVIOUR("Extract Behaviour", "Extract Behaviour (.+) to (.+) in method (.+) from class (.+)"),
+	INLINE_BEHAVIOUR("Inline Behaviour", "Inline Behaviour (.+) to (.+) in method (.+) from class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -328,7 +341,20 @@ public enum RefactoringType {
 		INTRODUCE_OVERLOADING,
 		REUSE_STATIC_STRUCTURE,
 		WIDEN_DEFINITION_SCOPE,
-		CONVERT_CLOSURE
+		CONVERT_CLOSURE,
+		DEFINE_MAP_SUBSET,
+		MODIFY_MAP_KEYS,
+		PIPELINE_USING_WITH,
+		GROUP_PARAMETERS_IN_TUPLE,
+		INLINE_MACRO,
+		TUPLE_TO_STRUCT,
+		GUARDS_TO_CONDITIONALS,
+		ADD_TYPE_DECLARATION,
+		INTRODUCE_PROCESS,
+		ADD_TAG_TO_MESSAGES,
+		REGISTER_PROCESS,
+		EXTRACT_BEHAVIOUR,
+		INLINE_BEHAVIOUR
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {

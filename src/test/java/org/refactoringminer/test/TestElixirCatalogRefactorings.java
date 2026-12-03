@@ -40,7 +40,8 @@ public class TestElixirCatalogRefactorings {
 			RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, RefactoringType.SIMPLIFY_GUARD_SEQUENCE, RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS,
 			RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, RefactoringType.INTRODUCE_ENUM_MAP, RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN,
 			RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL,
-			RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, RefactoringType.REMOVE_DEAD_CODE, RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, RefactoringType.INTRODUCE_OVERLOADING, RefactoringType.REUSE_STATIC_STRUCTURE, RefactoringType.WIDEN_DEFINITION_SCOPE, RefactoringType.CONVERT_CLOSURE);
+			RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, RefactoringType.REMOVE_DEAD_CODE, RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, RefactoringType.INTRODUCE_OVERLOADING, RefactoringType.REUSE_STATIC_STRUCTURE, RefactoringType.WIDEN_DEFINITION_SCOPE, RefactoringType.CONVERT_CLOSURE,
+			RefactoringType.DEFINE_MAP_SUBSET, RefactoringType.MODIFY_MAP_KEYS, RefactoringType.PIPELINE_USING_WITH, RefactoringType.GROUP_PARAMETERS_IN_TUPLE, RefactoringType.INLINE_MACRO, RefactoringType.TUPLE_TO_STRUCT, RefactoringType.GUARDS_TO_CONDITIONALS, RefactoringType.ADD_TYPE_DECLARATION, RefactoringType.INTRODUCE_PROCESS, RefactoringType.ADD_TAG_TO_MESSAGES, RefactoringType.REGISTER_PROCESS, RefactoringType.EXTRACT_BEHAVIOUR, RefactoringType.INLINE_BEHAVIOUR);
 
 	private static List<Refactoring> detect(String before, String after) throws Exception {
 		UMLModel model1 = new UMLModelASTReader(Map.of("lib/example.ex", before), Set.of(""), false).getUmlModel();
@@ -94,7 +95,20 @@ public class TestElixirCatalogRefactorings {
 			Map.entry(RefactoringType.INTRODUCE_OVERLOADING, "Introduce overloading"),
 			Map.entry(RefactoringType.REUSE_STATIC_STRUCTURE, "Static structure reuse"),
 			Map.entry(RefactoringType.WIDEN_DEFINITION_SCOPE, "Widen or narrow definition scope"),
-			Map.entry(RefactoringType.CONVERT_CLOSURE, "Closure conversion"));
+			Map.entry(RefactoringType.CONVERT_CLOSURE, "Closure conversion"),
+			Map.entry(RefactoringType.DEFINE_MAP_SUBSET, "Defining a subset of a Map"),
+			Map.entry(RefactoringType.MODIFY_MAP_KEYS, "Modifying keys in a Map"),
+			Map.entry(RefactoringType.PIPELINE_USING_WITH, "Pipeline using \"with\""),
+			Map.entry(RefactoringType.GROUP_PARAMETERS_IN_TUPLE, "Grouping parameters in tuple"),
+			Map.entry(RefactoringType.INLINE_MACRO, "Inline macro"),
+			Map.entry(RefactoringType.TUPLE_TO_STRUCT, "From tuple to struct"),
+			Map.entry(RefactoringType.GUARDS_TO_CONDITIONALS, "Converts guards to conditionals"),
+			Map.entry(RefactoringType.ADD_TYPE_DECLARATION, "Add type declarations and contracts"),
+			Map.entry(RefactoringType.INTRODUCE_PROCESS, "Introduce processes"),
+			Map.entry(RefactoringType.ADD_TAG_TO_MESSAGES, "Add a tag to messages"),
+			Map.entry(RefactoringType.REGISTER_PROCESS, "Register a process"),
+			Map.entry(RefactoringType.EXTRACT_BEHAVIOUR, "Behaviour extraction"),
+			Map.entry(RefactoringType.INLINE_BEHAVIOUR, "Behaviour inlining"));
 
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
@@ -1632,5 +1646,464 @@ public class TestElixirCatalogRefactorings {
 	@Test
 	public void testBatch5ChangedCodeIsNotARefactoring() throws Exception {
 		assertNoCatalogRefactoring(detect(BATCH5_BEFORE, BATCH5_CHANGED));
+	}
+
+	// ---------------------------------------------------------------- batch 6
+
+	@Test
+	public void testDefiningASubsetOfAMap() throws Exception {
+		String before = """
+				defmodule Example do
+				  def location(pickup) do
+				    longitude = pickup["longitude"]
+				    latitude = pickup["latitude"]
+				    %{
+				      "longitude" => longitude,
+				      "latitude" => latitude
+				    }
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  def location(pickup) do
+				    Map.take(pickup, ["latitude", "longitude"])
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.DEFINE_MAP_SUBSET, "\"longitude\" => longitude", "Map.take(pickup, [\"latitude\", \"longitude\"])");
+	}
+
+	@Test
+	public void testModifyingKeysInAMap() throws Exception {
+		String before = """
+				defmodule Example do
+				  def rename(pickup) do
+				    latitude = Map.get(pickup, "latitude")
+				    pickup = Map.put(pickup, "lat", latitude)
+				    Map.delete(pickup, "latitude")
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  def rename(pickup) do
+				    Map.new(pickup, fn
+				      {"latitude", lat} -> {"lat", lat}
+				      {key, value} -> {key, value}
+				    end)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.MODIFY_MAP_KEYS, "Map.put(pickup, \"lat\", latitude)", "{\"latitude\", lat} -> {\"lat\", lat}");
+	}
+
+	@Test
+	public void testPipelineUsingWith() throws Exception {
+		String before = """
+				defmodule Example do
+				  defp update_game_state(%{status: :started} = state, index, user_id) do
+				    {move, _} = valid_move(state, index)
+				    if move == :ok do
+				      players_turn(state, user_id)
+				      |> case do
+				        {:ok, marker} -> play_turn(state, index, marker)
+				        other         -> other
+				      end
+				    else
+				      {:error, :invalid_move}
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  defp update_game_state(%{status: :started} = state, index, user_id) do
+				    with {:ok, _}         <- valid_move(state, index),
+				         {:ok, marker}    <- players_turn(state, user_id),
+				         {:ok, new_state} <- play_turn(state, index, marker) do
+				      {:ok, new_state}
+				    else
+				      (other -> other)
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.PIPELINE_USING_WITH, "defp update_game_state(", "with {:ok, _}");
+	}
+
+	@Test
+	public void testGroupingParametersInTuple() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def rand(first, last) do
+				    Enum.random(first..last)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def rand({first, last} = group) do
+				    Enum.random(first..last)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.GROUP_PARAMETERS_IN_TUPLE, "def rand(first, last)", "def rand({first, last} = group)");
+	}
+
+	private static final String MY_MACRO = """
+			defmodule MyMacro do
+			  defmacro sum_macro(v1, v2) do
+			    quote do
+			      unquote(v1) + unquote(v2)
+			    end
+			  end
+			end
+
+			""";
+
+	@Test
+	public void testInlineMacro() throws Exception {
+		String before = MY_MACRO + """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    require MyMacro
+				    MyMacro.sum_macro(v1, v2)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    v1 + v2
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INLINE_MACRO, "MyMacro.sum_macro(v1, v2)", "v1 + v2");
+	}
+
+	@Test
+	public void testFromTupleToStruct() throws Exception {
+		String before = """
+				defmodule Order do
+				  def discount(tuple, value) do
+				    put_elem(tuple, 2, elem(tuple, 2) * value)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  defstruct [id: nil, customer: nil, date: nil, total: nil]
+
+				  def discount(order, value) do
+				    %Order{order | total: order.total * value}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.TUPLE_TO_STRUCT, "put_elem(tuple, 2, elem(tuple, 2) * value)", "%Order{order | total: order.total * value}");
+	}
+
+	@Test
+	public void testConvertsGuardsToConditionals() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(f) when f === 81.0 do
+				    {:float, f}
+				  end
+
+				  def bar(l) when length(l) > 2 do
+				    {:list, l}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(v) do
+				    try do
+				      cond do
+				        v === 81.0 -> {:float, v}
+				        length(v) > 2 -> {:list, v}
+				        true -> raise FunctionClauseError
+				      end
+				    rescue
+				      _e in ArgumentError -> raise FunctionClauseError
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.GUARDS_TO_CONDITIONALS, "def bar(f) when f === 81.0", "cond do");
+	}
+
+	@Test
+	public void testAddTypeDeclarationsAndContracts() throws Exception {
+		String before = """
+				defmodule Foo do
+				  @spec set_background({integer, integer, integer}) :: atom
+				  def set_background(rgb) do
+				    :ok
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  @typedoc \"""
+				    A tuple with three integer elements between 0..255
+				  \"""
+				  @type color :: {red :: integer, green :: integer, blue :: integer}
+				  @spec set_background(color) :: atom
+				  def set_background(rgb) do
+				    :ok
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.ADD_TYPE_DECLARATION, "@spec set_background({integer, integer, integer}) :: atom",
+				"@type color :: {red :: integer, green :: integer, blue :: integer}", "in class Foo");
+	}
+
+	@Test
+	public void testIntroduceProcesses() throws Exception {
+		String before = """
+				defmodule Todo.Database do
+				  use GenServer
+
+				  def handle_cast({:store, key, data}, state) do
+				    key
+				    |> file_name()
+				    |> File.write!(:erlang.term_to_binary(data))
+
+				    {:noreply, state}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Todo.Database do
+				  use GenServer
+
+				  def handle_cast({:store, key, data}, state) do
+				    Task.start(fn ->
+				      key
+				      |> file_name()
+				      |> File.write!(:erlang.term_to_binary(data))
+				    end)
+
+				    {:noreply, state}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_PROCESS, "File.write!(:erlang.term_to_binary(data))", "Task.start(fn ->");
+	}
+
+	@Test
+	public void testAddATagToMessages() throws Exception {
+		String before = """
+				defmodule Sender do
+				  def send_msg(pid_receiver, msg) do
+				    send(pid_receiver, msg)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Sender do
+				  def send_msg(pid_receiver, msg, tag \\\\ :msg) do
+				    send(pid_receiver, {tag, msg})
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.ADD_TAG_TO_MESSAGES, "send(pid_receiver, msg)", "send(pid_receiver, {tag, msg})");
+	}
+
+	@Test
+	public void testRegisterAProcess() throws Exception {
+		String before = """
+				defmodule Example do
+				  def example do
+				    pid = Receiver.create()
+				    Sender.send_msg(pid, "Hello World!")
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  def example do
+				    pid = Receiver.create()
+				    Process.register(pid, :receiver)
+				    Sender.send_msg(:receiver, "Hello World!")
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REGISTER_PROCESS, "Process.register(pid, :receiver)");
+	}
+
+	private static final String FOO_IMPLEMENTED = """
+			defmodule Foo do
+			  def math_operation(a, b) when is_number(a) and is_number(b) do
+			    {:ok, a + b}
+			  end
+			  def math_operation(_, _), do: {:error, "args not numeric"}
+
+			  def print_result(a, b) do
+			    {_, r} = math_operation(a, b)
+			    IO.puts("Operation result: #{r}")
+			  end
+			end
+			""";
+
+	private static final String FOO_BEHAVIOUR = """
+			defmodule Foo do
+			  @callback math_operation(a :: any(), b :: any()) :: {atom(), any()}
+
+			  def print_result(a, b) do
+			    {_, r} = Sum.math_operation(a, b)
+			    IO.puts("Operation result: #{r}")
+			  end
+			end
+
+			defmodule Sum do
+			  @behaviour Foo
+
+			  @impl Foo
+			  def math_operation(a, b) when is_number(a) and is_number(b) do
+			    {:ok, a + b}
+			  end
+			  def math_operation(_, _), do: {:error, "args not numeric"}
+			end
+			""";
+
+	@Test
+	public void testBehaviourExtraction() throws Exception {
+		assertOnly(detect(FOO_IMPLEMENTED, FOO_BEHAVIOUR), RefactoringType.EXTRACT_BEHAVIOUR, "def math_operation(a, b) when is_number(a) and is_number(b)",
+				"@callback math_operation(a :: any(), b :: any()) :: {atom(), any()}", "from class Sum");
+	}
+
+	@Test
+	public void testBehaviourInlining() throws Exception {
+		assertOnly(detect(FOO_BEHAVIOUR, FOO_IMPLEMENTED), RefactoringType.INLINE_BEHAVIOUR, "@callback math_operation(a :: any(), b :: any()) :: {atom(), any()}",
+				//an inlining is described in the function before, like Inline Method
+				"def math_operation(a, b) when is_number(a) and is_number(b)", "from class Sum");
+	}
+
+	static final String BATCH6_BEFORE = MY_MACRO + """
+			defmodule Changed do
+			  def location(pickup, other) do
+			    %{"longitude" => pickup["longitude"], "latitude" => other["latitude"]}
+			  end
+
+			  def rename(pickup) do
+			    latitude = Map.get(pickup, "latitude")
+			    pickup = Map.put(pickup, "lat", latitude)
+			    Map.delete(pickup, "latitude")
+			  end
+
+			  def update(state, index) do
+			    {move, _} = valid_move(state, index)
+			    if move == :ok do
+			      play_turn(state, index)
+			    else
+			      {:error, :invalid_move}
+			    end
+			  end
+
+			  def rand(first, last), do: Enum.random(first..last)
+
+			  def bar(v1, v2) do
+			    require MyMacro
+			    MyMacro.sum_macro(v1, v2)
+			  end
+
+			  def discount(tuple, value), do: put_elem(tuple, 2, elem(tuple, 2) * value)
+
+			  def kind(f) when f === 81.0, do: {:float, f}
+			  def kind(l) when length(l) > 2, do: {:list, l}
+
+			  @spec set_background({integer, integer, integer}) :: atom
+			  def set_background(rgb), do: :ok
+
+			  def handle_cast({:store, key, data}, state) do
+			    File.write!(key, data)
+			    {:noreply, state}
+			  end
+
+			  def send_msg(pid_receiver, msg), do: send(pid_receiver, msg)
+
+			  def example do
+			    pid = Receiver.create()
+			    Sender.send_msg(pid, "Hello World!")
+			  end
+			end
+
+			defmodule Operations do
+			  def math_operation(a, b), do: a + b
+			end
+			""";
+
+	/** each form is gone, but the code after does something else */
+	static final String BATCH6_CHANGED = MY_MACRO + """
+			defmodule Changed do
+			  def location(pickup, other) do
+			    Map.take(pickup, ["latitude", "longitude"])
+			  end
+
+			  def rename(pickup) do
+			    Map.new(pickup, fn
+			      {"latitude", lat} -> {"lng", lat}
+			      {key, value} -> {key, value}
+			    end)
+			  end
+
+			  def update(state, index) do
+			    with {:ok, _} <- valid_move(state, index),
+			         {:ok, new_state} <- play_again(state, index) do
+			      {:ok, new_state}
+			    end
+			  end
+
+			  def rand({first, last} = group), do: Enum.random(last..first)
+
+			  def bar(v1, v2) do
+			    v1 - v2
+			  end
+
+			  defstruct [id: nil, total: nil]
+			  def discount(order, value), do: %Changed{order | total: order.total + value}
+
+			  def kind(v) do
+			    cond do
+			      v === 81.0 -> {:float, v}
+			      length(v) > 3 -> {:list, v}
+			      true -> raise FunctionClauseError
+			    end
+			  end
+
+			  @type color :: {red :: integer, green :: integer, blue :: integer}
+			  @spec set_background({integer, integer}) :: atom
+			  def set_background(rgb), do: :ok
+
+			  def handle_cast({:store, key, data}, state) do
+			    Task.start(fn -> File.write!(key, :erlang.term_to_binary(data)) end)
+			    {:noreply, state}
+			  end
+
+			  def send_msg(pid_receiver, msg, tag \\\\ :msg), do: send(pid_receiver, {tag, [msg]})
+
+			  def example do
+			    pid = Receiver.create()
+			    Process.register(pid, :receiver)
+			    Sender.send_msg(:other, "Hello World!")
+			  end
+			end
+
+			defmodule Operations do
+			end
+
+			defmodule Sum do
+			  @behaviour Operations
+
+			  def math_operation(a, b), do: a + b
+			end
+			""";
+
+	@Test
+	public void testBatch6ChangedCodeIsNotARefactoring() throws Exception {
+		assertNoCatalogRefactoring(detect(BATCH6_BEFORE, BATCH6_CHANGED));
 	}
 }

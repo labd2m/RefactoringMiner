@@ -5655,6 +5655,7 @@ public class UMLModelDiff {
 		commentsMovedBetweenElements = CommentsMovedBetweenElements.match(this, refactorings);
 		//the refactorings of the catalog of Elixir refactorings inside the matched functions, on their original Elixir syntax
 		refactorings.addAll(ElixirCatalogRefactoringDetector.detect(this, parentModel, childModel));
+		refactorings.addAll(ElixirCatalogRefactoringDetector.detectBehaviours(new ArrayList<>(refactorings), parentModel, childModel));
 		//a parameter of an Elixir function that no clause names has a synthetic name, so renaming to or from it is no refactoring
 		refactorings.removeIf(r -> r instanceof RenameVariableRefactoring rename && rename.getRefactoringType() == RefactoringType.RENAME_PARAMETER
 				&& rename.getOriginalVariable().getLocationInfo().getFilePath().matches(".*\\.exs?$")

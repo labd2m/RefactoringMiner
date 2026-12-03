@@ -86,8 +86,21 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Reuse Static Structure | `def check({paid, [:car, i]}), do: {paid, [:car, i]}` | `def check({paid, [:car, _i]} = tuple), do: tuple` |
 | Widen Definition Scope | `my_div = fn x, y -> .. end` and `my_div.(a, b)` | `my_div(a, b)` and a new `def my_div(x, y)` |
 | Convert Closure | `def f(x), do: fn y -> x + y end` | `def f(_x), do: fn x, y -> x + y end` |
+| Define Map Subset | `%{"a" => m["a"], "b" => m["b"]}` (directly or through variables) | `Map.take(m, ["a", "b"])` |
+| Modify Map Keys | `v = Map.get(m, "old")`, `m = Map.put(m, "new", v)` and `Map.delete(m, "old")` | `Map.new(m, fn {"old", v} -> {"new", v}; {k, v} -> {k, v} end)` |
+| Pipeline Using With | `if`/`case` checking the results of `a(x)`, `b(x)`, `c(x)` | `with {:ok, _} <- a(x), {:ok, y} <- b(x), ... do` over the same calls |
+| Group Parameters In Tuple | `def rand(first, last)` | `def rand({first, last} = group)` |
+| Inline Macro | `MyMacro.sum_macro(a, b)`, for `defmacro sum_macro(x, y), do: quote(do: unquote(x) + unquote(y))` | `a + b` |
+| Tuple To Struct | `put_elem(t, 2, elem(t, 2) * v)` | `%Order{o \| total: o.total * v}` |
+| Guards To Conditionals | `def f(x) when g1, do: a` and `def f(x) when g2, do: b` | `def f(x) do cond do g1 -> a; g2 -> b; true -> raise .. end end` |
+| Add Type Declaration | `@spec f({integer, integer, integer}) :: atom` | `@type color :: {red :: integer, ..}` and `@spec f(color) :: atom` |
+| Introduce Process | `write(data)` | `Task.start(fn -> write(data) end)` (or `Task.async`, `spawn`) |
+| Add Tag To Messages | `send(pid, msg)` | `send(pid, {tag, msg})` |
+| Register Process | `pid = create()` and `send_msg(pid, ..)` | `Process.register(pid, :name)` and `send_msg(:name, ..)` |
+| Extract Behaviour | `def op(a, b)` in `Foo` | `@callback op(..)` in `Foo`, and `op` moved to a module with `@behaviour Foo` |
+| Inline Behaviour | `@callback op(..)` in `Foo`, `op` in a module with `@behaviour Foo` | `op` moved back to `Foo` |
 
-Remove Import and Introduce Import are reported for the module, once for each import, when a call of an imported function is now qualified with its module (or the reverse). Add Function Specification is reported for a matched function that gets a `@spec` it did not have. Introduce Overloading is reported for a function added with the name of a function of the module and another arity, when that function is kept with its arity (a function that only gets another parameter is an Add Parameter). Widen Definition Scope covers the widening only (an anonymous function bound to a variable that becomes a function of the module). The code compared by these detectors leaves out comments. A Merge Matches Into List Pattern is also reported by the core of RefactoringMiner as an Inline Variable of each variable, since the variables are not declared one by one any more.
+Remove Import and Introduce Import are reported for the module, once for each import, when a call of an imported function is now qualified with its module (or the reverse). Add Function Specification is reported for a matched function that gets a `@spec` it did not have. Introduce Overloading is reported for a function added with the name of a function of the module and another arity, when that function is kept with its arity (a function that only gets another parameter is an Add Parameter). Widen Definition Scope covers the widening only (an anonymous function bound to a variable that becomes a function of the module). Add Type Declaration is reported for the module, when a new `@type` replaces its definition in a `@spec` (the names of its elements, as in `red :: integer`, aside). Extract Behaviour and Inline Behaviour are reported on top of the Move Method of each function. Inline Macro expands the macros that quote code, of any file of the version before. The code compared by these detectors leaves out comments. A Merge Matches Into List Pattern is also reported by the core of RefactoringMiner as an Inline Variable of each variable, since the variables are not declared one by one any more.
 
 A parameter that no clause of a function names, i.e., the first parameter of `def kind(0)` and `def kind(_)`, has a synthetic name (`__arg1__`), and a Rename Parameter to or from it is not reported, since no identifier was renamed.
 
