@@ -79,8 +79,15 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Introduce Enum Map | `[merge_sort(a), merge_sort(b)]` | `Enum.map([a, b], &merge_sort/1)` |
 | Merge Matches Into List Pattern | `e1 = f(a)` and `e2 = f(b)` | `[e1, e2] = [f(a), f(b)]` |
 | Remove Nested Conditional In Function Call | `convert(list, case x do ^v -> true; _ -> false end)` | `convert(list, x === v)` |
+| Simplify Ecto Schema Fields | `fields = [:name, :email]` | `fields = __schema__(:fields)` |
+| Remove Dead Code | `v1 = ..`, `dead = v1 / 2` (never read) and `{:ok, v1}` | `v1 = ..` and `{:ok, v1}` |
+| Introduce Duplicate Definition | `v3 = v1 ** v2` | `v3 = v1 ** v2` and `v3_duplication = v1 ** v2` |
+| Introduce Overloading | `def discount(s)` | `def discount(s)` kept and `def discount(s, value)` added |
+| Reuse Static Structure | `def check({paid, [:car, i]}), do: {paid, [:car, i]}` | `def check({paid, [:car, _i]} = tuple), do: tuple` |
+| Widen Definition Scope | `my_div = fn x, y -> .. end` and `my_div.(a, b)` | `my_div(a, b)` and a new `def my_div(x, y)` |
+| Convert Closure | `def f(x), do: fn y -> x + y end` | `def f(_x), do: fn x, y -> x + y end` |
 
-Remove Import and Introduce Import are reported for the module, once for each import, when a call of an imported function is now qualified with its module (or the reverse). Add Function Specification is reported for a matched function that gets a `@spec` it did not have. A Merge Matches Into List Pattern is also reported by the core of RefactoringMiner as an Inline Variable of each variable, since the variables are not declared one by one any more.
+Remove Import and Introduce Import are reported for the module, once for each import, when a call of an imported function is now qualified with its module (or the reverse). Add Function Specification is reported for a matched function that gets a `@spec` it did not have. Introduce Overloading is reported for a function added with the name of a function of the module and another arity, when that function is kept with its arity (a function that only gets another parameter is an Add Parameter). Widen Definition Scope covers the widening only (an anonymous function bound to a variable that becomes a function of the module). The code compared by these detectors leaves out comments. A Merge Matches Into List Pattern is also reported by the core of RefactoringMiner as an Inline Variable of each variable, since the variables are not declared one by one any more.
 
 A parameter that no clause of a function names, i.e., the first parameter of `def kind(0)` and `def kind(_)`, has a synthetic name (`__arg1__`), and a Rename Parameter to or from it is not reported, since no identifier was renamed.
 

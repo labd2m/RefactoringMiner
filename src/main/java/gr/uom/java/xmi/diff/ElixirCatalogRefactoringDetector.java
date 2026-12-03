@@ -71,7 +71,13 @@ public class ElixirCatalogRefactoringDetector {
 			new Pattern(RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, ElixirCatalogRefactoringDetector::nestedStructPatterns, ElixirCatalogRefactoringDetector::structAccessChains),
 			new Pattern(RefactoringType.INTRODUCE_ENUM_MAP, ElixirCatalogRefactoringDetector::listsOfSameCall, ElixirCatalogRefactoringDetector::enumMapsOfLists),
 			new Pattern(RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, ElixirCatalogRefactoringDetector::consecutiveMatches, ElixirCatalogRefactoringDetector::listMatches),
-			new Pattern(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, ElixirCatalogRefactoringDetector::callsWithBooleanCase, ElixirCatalogRefactoringDetector::callsOfFunction));
+			new Pattern(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, ElixirCatalogRefactoringDetector::callsWithBooleanCase, ElixirCatalogRefactoringDetector::callsOfFunction),
+			new Pattern(RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, ElixirCatalogRefactoringDetector::listsOfFields, ElixirCatalogRefactoringDetector::schemaFields),
+			new Pattern(RefactoringType.REMOVE_DEAD_CODE, ElixirCatalogRefactoringDetector::blocksWithoutDeadMatch, ElixirCatalogRefactoringDetector::blocks),
+			new Pattern(RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, ElixirCatalogRefactoringDetector::blocks, ElixirCatalogRefactoringDetector::blocksWithoutDuplicateMatch),
+			new Pattern(RefactoringType.REUSE_STATIC_STRUCTURE, (f, found) -> reusedStructures(f, found, false), (f, found) -> reusedStructures(f, found, true)),
+			new Pattern(RefactoringType.WIDEN_DEFINITION_SCOPE, ElixirCatalogRefactoringDetector::blocksWithoutAnonymousFunction, ElixirCatalogRefactoringDetector::blocksCallingAddedFunction),
+			new Pattern(RefactoringType.CONVERT_CLOSURE, ElixirCatalogRefactoringDetector::closuresWithFreeVariablesAsParameters, ElixirCatalogRefactoringDetector::anonymousFunctionsByParameters));
 
 	private static final Set<String> FUNCTION_DEFINITIONS = Set.of("def", "defp", "defmacro", "defmacrop");
 
@@ -86,6 +92,8 @@ public class ElixirCatalogRefactoringDetector {
 		final ElixirNode root;
 		/** the functions added to the module of the function, by name/arity, each as its body with its parameters as $1, $2, ... */
 		Map<String, String> addedFunctions = Map.of();
+		/** the name/arity of the functions added to the module, i.e., my_div/2 */
+		Set<String> addedNames = Set.of();
 
 		Function(VariableDeclarationContainer container, String fileContent) {
 			this.container = container;
@@ -124,7 +132,8 @@ public class ElixirCatalogRefactoringDetector {
 		/** the text without layout, the parentheses around it and the empty parentheses of a call, i.e., Enum.sort() is Enum.sort */
 		String key(ElixirNode node) {
 			if (node == null) return "";
-			String text = text(node).replaceAll("\\s+", " ").strip();
+			//without comments, i.e., # <= reuse!, which a newline ends
+			String text = withoutComments(text(node)).replaceAll("\\s+", " ").strip();
 			while (text.startsWith("(") && text.endsWith(")") && balanced(text.substring(1, text.length() - 1))) {
 				text = text.substring(1, text.length() - 1).strip();
 			}
@@ -139,8 +148,34 @@ public class ElixirCatalogRefactoringDetector {
 		String key(ElixirNode first, ElixirNode last) {
 			int start = Math.max(0, Math.min(first.start, source.length()));
 			int end = Math.max(start, Math.min(last.end, source.length()));
-			return source.substring(start, end).replaceAll("\\s+", " ").strip().replaceAll("\\s*([(),\\[\\]{}])\\s*", "$1");
+			return withoutComments(source.substring(start, end)).replaceAll("\\s+", " ").strip().replaceAll("\\s*([(),\\[\\]{}])\\s*", "$1");
 		}
+	}
+
+	/** the code without its line comments, outside strings */
+	private static String withoutComments(String code) {
+		if (code.indexOf('#') < 0) return code;
+		StringBuilder sb = new StringBuilder();
+		char quote = 0;
+		for (int i = 0; i < code.length(); i++) {
+			char c = code.charAt(i);
+			if (quote != 0) {
+				sb.append(c);
+				if (c == '\\' && i + 1 < code.length()) sb.append(code.charAt(++i));
+				else if (c == quote) quote = 0;
+			}
+			else if (c == '"' || c == '\'') {
+				//a char literal such as ?" is not a string
+				if (!(i > 0 && code.charAt(i - 1) == '?')) quote = c;
+				sb.append(c);
+			}
+			else if (c == '#' && !(i > 0 && code.charAt(i - 1) == '?')) {
+				while (i < code.length() && code.charAt(i) != '\n') i++;
+				sb.append('\n');
+			}
+			else sb.append(c);
+		}
+		return sb.toString();
 	}
 
 	private static boolean balanced(String text) {
@@ -176,6 +211,7 @@ public class ElixirCatalogRefactoringDetector {
 				Function function1 = new Function(container1, content1);
 				Function function2 = new Function(container2, content2);
 				function2.addedFunctions = addedFunctions;
+				function2.addedNames = addedNames(classDiff, childModel);
 				for (Pattern pattern : PATTERNS) {
 					detect(pattern, function1, function2, refactorings);
 				}
@@ -981,6 +1017,7 @@ public class ElixirCatalogRefactoringDetector {
 		aliases(module1, multi1, single1);
 		aliases(module2, multi2, single2);
 		detectImportsAndSpecifications(classDiff, module1, module2, parentModel, childModel, refactorings);
+		detectOverloading(classDiff, parentModel, childModel, refactorings);
 		for (Map.Entry<String, ElixirNode> entry : multi1.entrySet()) {
 			if (multi2.containsKey(entry.getKey())) continue;
 			String prefix = entry.getKey().substring(0, entry.getKey().indexOf(" | "));
@@ -1880,6 +1917,271 @@ public class ElixirCatalogRefactoringDetector {
 			if (node.kind != Kind.CALL || node.anonymous || node.children.isEmpty()) continue;
 			String call = call(function, node, null);
 			if (call != null) found.putIfAbsent(call, node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Simplifying Ecto schema fields validation
+
+	/** a list of two or more atoms, by the code around it with the list as $fields, i.e., cast(attrs,$fields) */
+	private static void listsOfFields(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.LIST || node.children.size() < 2 || node.children.stream().anyMatch(c -> c.kind != Kind.ATOM)) continue;
+			ElixirNode parent = function.parent(node);
+			if (parent == null || parent.kind == Kind.BLOCK) continue;
+			found.putIfAbsent(fieldsKey(function.key(parent).replace(function.key(node), "$fields")), node);
+		}
+	}
+
+	/** the code around the fields with the same layout before and after, i.e., schema_fields = $fields for schema_fields =[...] */
+	private static String fieldsKey(String key) {
+		return key.replaceAll("\\s*\\$fields\\s*", " \\$fields ").strip();
+	}
+
+	/** a call of __schema__(:fields), by the code around it with the call as $fields */
+	private static void schemaFields(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.CALL || !"__schema__".equals(node.value) || node.children.size() != 1 || !":fields".equals(node.child(0).value)) continue;
+			if (node.receiver != null && !(node.receiver.kind == Kind.VAR && "__MODULE__".equals(node.receiver.value)) && node.receiver.kind != Kind.ALIAS) continue;
+			ElixirNode parent = function.parent(node);
+			if (parent == null || parent.kind == Kind.BLOCK) continue;
+			found.putIfAbsent(fieldsKey(function.key(parent).replace(function.key(node), "$fields")), node);
+		}
+	}
+
+	// ---------------------------------------------------------------- Remove dead code, Introduce a temporary duplicate definition
+
+	/** the statements of a block, without one */
+	private static String blockWithout(Function function, List<ElixirNode> statements, int skipped) {
+		List<String> keys = new ArrayList<>();
+		for (int i = 0; i < statements.size(); i++) {
+			if (i != skipped) keys.add(function.key(statements.get(i)));
+		}
+		return String.join(" ; ", keys);
+	}
+
+	/** the blocks of two or more statements, by their statements */
+	private static void blocks(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 2) continue;
+			found.putIfAbsent(blockWithout(function, block.children, -1), block);
+		}
+	}
+
+	/** a match of a variable that no later statement of the block reads, i.e., dead_code = v2 / 2, as the block without it */
+	private static void blocksWithoutDeadMatch(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 3) continue;
+			List<ElixirNode> statements = block.children;
+			//the last statement is the value of the block
+			for (int i = 0; i < statements.size() - 1; i++) {
+				ElixirNode statement = statements.get(i);
+				if (!statement.isBinary("=") || statement.child(0).kind != Kind.VAR || statement.child(0).value.startsWith("_")) continue;
+				String variable = statement.child(0).value;
+				boolean read = false;
+				for (int j = i + 1; j < statements.size() && !read; j++) {
+					String later = function.key(statements.get(j));
+					read = !replaceVariable(later, variable, "\u0000").equals(later);
+				}
+				if (!read) found.putIfAbsent(blockWithout(function, statements, i), statement);
+			}
+		}
+	}
+
+	/** a match of a variable with the same value as another match of the block, i.e., v3_duplication = v1 ** v2, as the block without it */
+	private static void blocksWithoutDuplicateMatch(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 3) continue;
+			List<ElixirNode> statements = block.children;
+			for (int i = 0; i < statements.size(); i++) {
+				ElixirNode statement = statements.get(i);
+				if (!statement.isBinary("=") || statement.child(0).kind != Kind.VAR) continue;
+				String value = function.key(statement.child(1));
+				for (int j = 0; j < i; j++) {
+					ElixirNode other = statements.get(j);
+					if (other.isBinary("=") && other.child(0).kind == Kind.VAR && function.key(other.child(1)).equals(value)) {
+						found.putIfAbsent(blockWithout(function, statements, i), statement);
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Static structure reuse
+
+	private static final java.util.regex.Pattern BINDING = java.util.regex.Pattern.compile("([\\]}])\\s*=\\s*[a-z_][A-Za-z0-9_?!]*(?=\\s*[,)\\]}]|$)");
+
+	/** a pattern without its bindings and with its ignored variables named, i.e., {paid,[:car,:house,i]} for {paid,[:car,:house,_i] = list} */
+	private static String plainPattern(String pattern) {
+		String previous;
+		do {
+			previous = pattern;
+			pattern = BINDING.matcher(pattern).replaceAll("$1");
+		} while (!pattern.equals(previous));
+		return pattern.replaceAll("(?<![A-Za-z0-9_])_(?=[a-z])", "");
+	}
+
+	/**
+	 * a clause whose body builds again a structure of its parameters (before) or reads the variable bound to it (after),
+	 * both as the parameters without bindings and the body with the structures as $S0, $S1, ...
+	 */
+	private static void reusedStructures(Function function, Map<String, ElixirNode> found, boolean bound) {
+		for (ElixirNode clause : clauses(function)) {
+			List<ElixirNode> parameters = parameters(clause);
+			if (parameters.isEmpty()) continue;
+			String body = function.key(section(clause, "do"));
+			//the structures of the parameters, by their plain key, with their variable when bound
+			Map<String, String> structures = new java.util.TreeMap<>((a, b) -> a.length() != b.length() ? b.length() - a.length() : a.compareTo(b));
+			List<ElixirNode> pending = new ArrayList<>(parameters);
+			while (!pending.isEmpty()) {
+				ElixirNode node = pending.remove(pending.size() - 1);
+				if (node == null) continue;
+				ElixirNode structure = node, variable = null;
+				if (node.isBinary("=")) {
+					structure = node.child(0).kind == Kind.VAR ? node.child(1) : node.child(0);
+					variable = structure == node.child(0) ? node.child(1) : node.child(0);
+					if (variable.kind != Kind.VAR) variable = null;
+				}
+				if ((structure.kind == Kind.TUPLE || structure.kind == Kind.LIST) && structure.children.size() >= 2) {
+					//the structure is also visited alone, without the variable bound to it
+					structures.merge(plainPattern(function.key(structure)), variable != null ? variable.value : "", (a, b) -> a.isEmpty() ? b : a);
+				}
+				pending.addAll(node.children);
+			}
+			//each reused structure as a placeholder of its position, so that a smaller structure is not found in the placeholder of a larger one
+			List<String> reused = new ArrayList<>();
+			for (Map.Entry<String, String> structure : structures.entrySet()) {
+				String placeholder = "\u0001" + reused.size() + "\u0002", replaced;
+				if (bound) {
+					if (structure.getValue().isEmpty()) continue;
+					replaced = replaceVariable(body, structure.getValue(), placeholder);
+				}
+				else {
+					replaced = body.replace(structure.getKey(), placeholder);
+				}
+				if (!replaced.equals(body)) {
+					reused.add(structure.getKey());
+					body = replaced;
+				}
+			}
+			if (reused.isEmpty()) continue;
+			//the structures as $S0, $S1, ... in the order of their keys
+			List<String> sorted = reused.stream().sorted().toList();
+			for (int i = 0; i < reused.size(); i++) body = body.replace("\u0001" + i + "\u0002", "$S" + sorted.indexOf(reused.get(i)));
+			found.putIfAbsent(plainPattern(join(function, parameters, ",")) + " | " + sorted + " -> " + body.replaceAll("\\s*(\\$S\\d+)\\s*", " $1 ").strip(), clause);
+		}
+	}
+
+	// ---------------------------------------------------------------- Widen or narrow definition scope
+
+	/** a variable bound to an anonymous function, i.e., my_div = fn .. end, as the block without it and with its calls my_div.(a, b) as my_div(a, b) */
+	private static void blocksWithoutAnonymousFunction(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.size() < 2) continue;
+			List<ElixirNode> statements = block.children;
+			for (int i = 0; i < statements.size(); i++) {
+				ElixirNode statement = statements.get(i);
+				if (!statement.isBinary("=") || statement.child(0).kind != Kind.VAR || statement.child(1).kind != Kind.FN) continue;
+				String name = statement.child(0).value;
+				String rest = blockWithout(function, statements, i);
+				String called = rest.replaceAll("(?<![A-Za-z0-9_?!@.:])" + java.util.regex.Pattern.quote(name) + "\\.\\(", java.util.regex.Matcher.quoteReplacement(name) + "(");
+				if (!called.equals(rest)) found.putIfAbsent(called, statement);
+			}
+		}
+	}
+
+	/** a block that calls a function added to the module, by its statements */
+	private static void blocksCallingAddedFunction(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode block : function.nodes) {
+			if (block.kind != Kind.BLOCK || block.clauses || block.children.isEmpty()) continue;
+			boolean calls = false;
+			for (ElixirNode node : function.nodes) {
+				if (node.kind == Kind.CALL && node.receiver == null && !node.anonymous && node.start >= block.start && node.end <= block.end
+						&& function.addedNames.contains(node.value + "/" + node.children.size())) calls = true;
+			}
+			if (calls) found.putIfAbsent(blockWithout(function, block.children, -1), block);
+		}
+	}
+
+	/** the name/arity of the functions added to a module, of any number of clauses */
+	private static Set<String> addedNames(UMLClassBaseDiff classDiff, UMLModel childModel) {
+		Set<String> names = new java.util.HashSet<>();
+		for (UMLOperation operation : classDiff.getAddedOperations()) {
+			names.add(operation.getName() + "/" + operation.getParameters().stream().filter(p -> !"return".equals(p.getKind())).count());
+		}
+		return names;
+	}
+
+	// ---------------------------------------------------------------- Introduce overloading
+
+	/** a function added to a module with the name of a function of it and another arity, i.e., discount/2 next to discount/1 */
+	private static void detectOverloading(UMLClassBaseDiff classDiff, UMLModel parentModel, UMLModel childModel, List<Refactoring> refactorings) {
+		for (UMLOperation added : classDiff.getAddedOperations()) {
+			String content2 = childModel.getElixirSourceMap().get(added.getLocationInfo().getFilePath());
+			if (content2 == null) continue;
+			Function function2 = new Function(added, content2);
+			List<ElixirNode> clauses2 = clauses(function2);
+			String name2 = nameAndArity(function2);
+			if (clauses2.isEmpty() || name2 == null) continue;
+			for (UMLOperationBodyMapper mapper : classDiff.getOperationBodyMapperList()) {
+				if (!(mapper.getContainer1() instanceof UMLOperation) || !(mapper.getContainer2() instanceof UMLOperation)) continue;
+				if (!mapper.getContainer1().getName().equals(added.getName()) || !mapper.getContainer2().getName().equals(added.getName())) continue;
+				String content1 = parentModel.getElixirSourceMap().get(mapper.getContainer1().getLocationInfo().getFilePath());
+				if (content1 == null) continue;
+				String content3 = childModel.getElixirSourceMap().get(mapper.getContainer2().getLocationInfo().getFilePath());
+				if (content3 == null || mapper.getContainer2() == added) continue;
+				Function function1 = new Function(mapper.getContainer1(), content1);
+				String name1 = nameAndArity(function1);
+				//the function is kept with its arity, not given another parameter
+				if (name1 == null || name1.equals(name2) || !name1.equals(nameAndArity(new Function(mapper.getContainer2(), content3)))) continue;
+				ElixirNode clause1 = clauses(function1).get(0), clause2 = clauses2.get(0);
+				refactorings.add(new ElixirCatalogRefactoring(RefactoringType.INTRODUCE_OVERLOADING, describe(function1, clause1), describe(function2, clause2),
+						location(function1, clause1), location(function2, clause2), function1.container, function2.container));
+				break;
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- Closure conversion
+
+	/** the variables of a node, in the order they are read */
+	private static List<String> variables(ElixirNode node) {
+		List<String> names = new ArrayList<>();
+		List<ElixirNode> pending = new ArrayList<>(List.of(node));
+		while (!pending.isEmpty()) {
+			ElixirNode current = pending.remove(0);
+			if (current == null) continue;
+			if (current.kind == Kind.VAR && !names.contains(current.value)) names.add(current.value);
+			pending.addAll(0, current.children);
+			if (current.body != null) pending.add(current.body);
+		}
+		return names;
+	}
+
+	/** an anonymous function that reads parameters of its function, as the anonymous function with them as its first parameters, i.e., fn x,y -> x + y for fn y -> x + y */
+	private static void closuresWithFreeVariablesAsParameters(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode clause : clauses(function)) {
+			Set<String> parameters = boundVariables(parameters(clause));
+			List<String> ordered = variables(head(clause)).stream().filter(parameters::contains).toList();
+			for (ElixirNode node : function.nodes) {
+				if (node.kind != Kind.FN || node.children.size() != 1 || node.start < clause.start || node.end > clause.end) continue;
+				ElixirNode fn = node.children.get(0);
+				Set<String> own = boundVariables(fn.children);
+				List<String> read = variables(fn.body);
+				List<String> free = ordered.stream().filter(v -> read.contains(v) && !own.contains(v)).toList();
+				if (free.isEmpty()) continue;
+				List<String> all = new ArrayList<>(free);
+				all.addAll(fn.children.stream().map(function::key).toList());
+				found.putIfAbsent("fn " + String.join(",", all) + " -> " + function.key(fn.body), node);
+			}
+		}
+	}
+
+	private static void anonymousFunctionsByParameters(Function function, Map<String, ElixirNode> found) {
+		for (ElixirNode node : function.nodes) {
+			if (node.kind != Kind.FN || node.children.size() != 1) continue;
+			ElixirNode fn = node.children.get(0);
+			found.putIfAbsent("fn " + join(function, fn.children, ",") + " -> " + function.key(fn.body), node);
 		}
 	}
 }

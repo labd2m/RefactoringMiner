@@ -39,7 +39,8 @@ public class TestElixirCatalogRefactorings {
 			RefactoringType.REMOVE_IMPORT, RefactoringType.INTRODUCE_IMPORT, RefactoringType.ADD_FUNCTION_SPECIFICATION,
 			RefactoringType.EQUALITY_GUARD_TO_PATTERN_MATCHING, RefactoringType.SIMPLIFY_GUARD_SEQUENCE, RefactoringType.ELIMINATE_STRUCT_FIELD_ACCESS,
 			RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, RefactoringType.INTRODUCE_ENUM_MAP, RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN,
-			RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL);
+			RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL,
+			RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, RefactoringType.REMOVE_DEAD_CODE, RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, RefactoringType.INTRODUCE_OVERLOADING, RefactoringType.REUSE_STATIC_STRUCTURE, RefactoringType.WIDEN_DEFINITION_SCOPE, RefactoringType.CONVERT_CLOSURE);
 
 	private static List<Refactoring> detect(String before, String after) throws Exception {
 		UMLModel model1 = new UMLModelASTReader(Map.of("lib/example.ex", before), Set.of(""), false).getUmlModel();
@@ -86,7 +87,14 @@ public class TestElixirCatalogRefactorings {
 			Map.entry(RefactoringType.SIMPLIFY_NESTED_STRUCT_MATCHING, "Simplifying pattern matching with nested structs"),
 			Map.entry(RefactoringType.INTRODUCE_ENUM_MAP, "Introduce Enum.map/2"),
 			Map.entry(RefactoringType.MERGE_MATCHES_INTO_LIST_PATTERN, "Merging match expressions into a list pattern"),
-			Map.entry(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "Remove nested conditional statements in function calls"));
+			Map.entry(RefactoringType.REMOVE_NESTED_CONDITIONAL_IN_FUNCTION_CALL, "Remove nested conditional statements in function calls"),
+			Map.entry(RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, "Simplifying Ecto schema fields validation"),
+			Map.entry(RefactoringType.REMOVE_DEAD_CODE, "Remove dead code"),
+			Map.entry(RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, "Introduce a temporary duplicate definition"),
+			Map.entry(RefactoringType.INTRODUCE_OVERLOADING, "Introduce overloading"),
+			Map.entry(RefactoringType.REUSE_STATIC_STRUCTURE, "Static structure reuse"),
+			Map.entry(RefactoringType.WIDEN_DEFINITION_SCOPE, "Widen or narrow definition scope"),
+			Map.entry(RefactoringType.CONVERT_CLOSURE, "Closure conversion"));
 
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
@@ -1363,5 +1371,266 @@ public class TestElixirCatalogRefactorings {
 	@Test
 	public void testBatch4ChangedCodeIsNotARefactoring() throws Exception {
 		assertNoCatalogRefactoring(detect(BATCH4_BEFORE, BATCH4_CHANGED));
+	}
+
+	// ---------------------------------------------------------------- batch 5
+
+	@Test
+	public void testSimplifyingEctoSchemaFieldsValidation() throws Exception {
+		String before = """
+				defmodule Example do
+				  def changeset(attrs) do
+				    # Manual listing of schema fields
+				    schema_fields = [:carrier_time, :carrier_date, :carrier_name, :carrier_number, :carrier_terminal, :carrier_type]
+
+				    %__MODULE__{}
+				    |> cast(attrs, schema_fields)
+				    |> validate_required(schema_fields, message: "Missing Field")
+				  end
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  def changeset(attrs) do
+				    schema_fields = __schema__(:fields)
+
+				    %__MODULE__{}
+				    |> cast(attrs, schema_fields)
+				    |> validate_required(schema_fields, message: "Missing Field")
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.SIMPLIFY_ECTO_SCHEMA_FIELDS, "[:carrier_time, :carrier_date", "__schema__(:fields)");
+	}
+
+	@Test
+	public void testRemoveDeadCode() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    v1 = v1 ** 2
+				    v2 = v2 + 5
+				    dead_code = v2 / 2
+				    {:ok, v1 ** v2}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    v1 = v1 ** 2
+				    v2 = v2 + 5
+				    {:ok, v1 ** v2}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REMOVE_DEAD_CODE, "dead_code = v2 / 2");
+	}
+
+	@Test
+	public void testIntroduceATemporaryDuplicateDefinition() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    v3 = v1 ** v2
+				    {:ok, v3}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(v1, v2) do
+				    v3 = v1 ** v2
+				    v3_duplication = v1 ** v2
+				    {:ok, v3}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_DUPLICATE_DEFINITION, "v3_duplication = v1 ** v2");
+	}
+
+	@Test
+	public void testIntroduceOverloading() throws Exception {
+		String before = """
+				defmodule Order do
+				  defstruct [date: nil, total: nil]
+
+				  def discount(%Order{total: t} = s) when t >= 100.0 do
+				    %Order{s | total: t * 0.7}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  defstruct [date: nil, total: nil]
+
+				  def discount(%Order{date: d, total: t} = s) when d.day == 25 and d.month == 12 do
+				    %Order{s | total: t * 0.1}
+				  end
+
+				  def discount(%Order{total: t} = s) when t >= 100.0 do
+				    %Order{s | total: t * 0.7}
+				  end
+
+				  def discount(%Order{total: t} = s, value) do
+				    %Order{s| total: t * value}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_OVERLOADING, "def discount(%Order{total: t} = s) when t >= 100.0",
+				"def discount(%Order{total: t} = s, value)");
+	}
+
+	@Test
+	public void testStaticStructureReuse() throws Exception {
+		String before = """
+				defmodule Order do
+				  def check({paid, [:car, :house, i]}) do
+				    case paid do
+				      true -> [:car, :house, i]
+				      false -> {paid, [:car, :house, i]}
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  def check({paid, [:car, :house, _i] = list} = tuple) do
+				    case paid do
+				      true -> list    # <= reuse!
+				      false -> tuple  # <= reuse!
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.REUSE_STATIC_STRUCTURE, "def check({paid, [:car, :house, i]})", "= list} = tuple");
+	}
+
+	@Test
+	public void testWidenDefinitionScope() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def bar(v1, v2, v3) do
+				    my_div = fn
+				      (_, 0) -> {:error, "invalid!"}
+				      (x, y) -> {:ok, x/y}
+				    end
+
+				    case my_div.(v1, v2) do
+				      {:error, msg} -> msg
+				      {:ok, value} -> value * v3
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def bar(v1, v2, v3) do
+				    case my_div(v1, v2) do
+				      {:error, msg} -> msg
+				      {:ok, value} -> value * v3
+				    end
+				  end
+
+				  def my_div(_, 0), do: {:error, "invalid!"}
+				  def my_div(x, y), do: {:ok, x/y}
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.WIDEN_DEFINITION_SCOPE, "my_div = fn", "case my_div(v1, v2) do");
+	}
+
+	@Test
+	public void testClosureConversion() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def generate_sum(x) do
+				    fn y -> x + y end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def generate_sum(_x) do
+				    fn x, y -> x + y end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.CONVERT_CLOSURE, "fn y -> x + y end", "fn x, y -> x + y end");
+	}
+
+	static final String BATCH5_BEFORE = """
+			defmodule Changed do
+			  def changeset(attrs) do
+			    schema_fields = [:name, :email]
+			    cast(attrs, schema_fields)
+			  end
+
+			  def dead(v1, v2) do
+			    v2 = v2 + 5
+			    dead_code = v2 / 2
+			    {:ok, v1 ** v2}
+			  end
+
+			  def duplicate(v1, v2) do
+			    v3 = v1 ** v2
+			    {:ok, v3}
+			  end
+
+			  def discount(t), do: t * 0.7
+
+			  def check({paid, [:car, :house, i]}) do
+			    if paid, do: [:car, :house, i], else: paid
+			  end
+
+			  def divide(v1, v2) do
+			    my_div = fn x, y -> x / y end
+			    my_div.(v1, v2) * 2
+			  end
+
+			  def generate_sum(x) do
+			    fn y -> x + y end
+			  end
+			end
+			""";
+
+	/** each form is gone, but the code after does something else */
+	static final String BATCH5_CHANGED = """
+			defmodule Changed do
+			  def changeset(attrs) do
+			    schema_fields = __schema__(:fields) -- [:id]
+			    cast(attrs, schema_fields)
+			  end
+
+			  def dead(v1, v2) do
+			    v2 = v2 + 6
+			    {:ok, v1 ** v2}
+			  end
+
+			  def duplicate(v1, v2) do
+			    v3 = v1 ** v2
+			    v3_duplication = v1 * v2
+			    {:ok, v3}
+			  end
+
+			  def discount(t), do: t * 0.7
+			  def discount_all(t, value), do: t * value
+
+			  def check({paid, [:car, :house, _i] = list} = tuple) do
+			    if paid, do: [:car, :house, :boat], else: paid
+			  end
+
+			  def divide(v1, v2) do
+			    Calc.my_div(v1, v2) * 2
+			  end
+
+			  def generate_sum(_x) do
+			    fn x, y -> x * y end
+			  end
+			end
+			""";
+
+	@Test
+	public void testBatch5ChangedCodeIsNotARefactoring() throws Exception {
+		assertNoCatalogRefactoring(detect(BATCH5_BEFORE, BATCH5_CHANGED));
 	}
 }
