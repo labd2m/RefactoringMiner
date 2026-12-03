@@ -247,7 +247,7 @@ All three tools accept a `source` object. If `source` is omitted, it defaults to
 
 The MCP tools do not accept `repositoryPath`. For local worktree and commit sources, start the MCP server in the target repository, or pass `source.workingDirectory` as a relative path under the MCP server working directory. Absolute paths and paths that escape the MCP server working directory are rejected.
 
-`refactoringminer_analyze` accepts `source` and `maxRefactorings`. Its result contains `status`, `summary`, `refactoringCount`, `astDiffCount`, `moveAstDiffCount`, `filesBefore`, `filesAfter`, a limited `refactorings` list, and `warnings`.
+`refactoringminer_analyze` accepts `source` and `maxRefactorings`. Its result contains `status`, `summary`, `refactoringCount`, `astDiffCount`, `moveAstDiffCount`, `filesBefore`, `filesAfter`, a limited `refactorings` list, and `warnings`. The description of a refactoring of Elixir code ends with its name in the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings), i.e., `Extract Attribute pi in class Circle (Elixir catalog: Extract constant)`.
 
 `refactoringminer_validate` accepts `source`, `intent`, and `maxCandidates`. Validation results contain `status`, `summary`, `intent`, `refactoringCount`, `candidateCount`, limited `matches`, limited `candidates`, and `warnings`.
 
