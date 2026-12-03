@@ -16,7 +16,7 @@
 |<img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Typescript_logo_2020.svg" alt="TypeScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Create benchmark</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt ="JavaScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Validate precision/recall</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | ✅ | ✅ | <ul><li>- [x] Eclipse CDT Parser</li></ul> |
-|Elixir ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [x] 9 refactorings of the Elixir catalog</li><li>- [ ] Create benchmark</li></ul> |
+|<img src="https://raw.githubusercontent.com/elixir-lang/elixir-lang.github.com/main/public/downloads/logos/elixir-dark.svg" alt="Elixir" width="100"/> ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [x] 67 of the 82 refactorings of the <a href="https://github.com/lucasvegi/Elixir-Refactorings">Elixir catalog</a> (57 Elixir-specific types), 3 more partially</li><li>- [ ] Manual validation of the detections</li><li>- [ ] Create benchmark</li></ul> |
 
 ### Cross-language diff scenarios supported by RefactoringMiner:
 | Languages | Case studies |
@@ -26,6 +26,8 @@
 <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> → <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | [alexbatalov/fallout2-ce@98c6acb](https://github.com/alexbatalov/fallout2-ce/commit/98c6acbf11c434dea899876d8d195acbc0e9b634)<br>[openpbs/openpbs@f2c5f68](https://github.com/openpbs/openpbs/commit/f2c5f6864cf264ce58d7d97ee948882e0058f4b3)|
 
 ### Elixir support:
+> **Status:** initial version, developed by [Lucas Vegi](https://github.com/lucasvegi) with Claude. Each covered refactoring is detected on its example in the catalog, and the detections on about 400 commits each of [Phoenix](https://github.com/phoenixframework/phoenix) and [Ecto](https://github.com/elixir-ecto/ecto) were checked by hand, but the detection still needs a systematic manual validation (there is no Elixir benchmark yet).
+
 RefactoringMiner detects refactorings and generates AST diffs for Elixir source files (`.ex` and `.exs`), using a hand-written lexer and Pratt parser (`extension.base.lang.elixir`) that builds the language-neutral Lang AST (`extension.ast.builder.elixir.ElixirASTBuilder`). The parser never fails on malformed input: it skips what it cannot parse and reports the syntax errors.
 
 How Elixir code is mapped to the model:
@@ -38,7 +40,7 @@ How Elixir code is mapped to the model:
 
 Refactorings covered by the Elixir tests (`TestElixirRefactorings`): Rename Method, Extract Method, Move Method between modules, Rename Class (module), Rename Parameter, Rename Variable, Extract Variable, Add Parameter and Rename Attribute and Extract Attribute (module attribute, i.e., a literal replaced by `@pi`).
 
-Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) detected inside the matched functions (`TestElixirCatalogRefactorings`, one test per refactoring with the example of the catalog). They are detected on the original Elixir syntax, which the Lang AST normalizes (a pipe is a call, a cond is a chain of ifs), by `ElixirCatalogRefactoringDetector`: a form before is gone from a function and the form after, with the same key, is new in it.
+Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) detected inside the matched functions, or in the matched modules for a few of them (`TestElixirCatalogRefactorings`, one test per refactoring with the example of the catalog). They are detected on the original Elixir syntax, which the Lang AST normalizes (a pipe is a call, a cond is a chain of ifs), by `ElixirCatalogRefactoringDetector`: a form before is gone from a function and the form after, with the same key, is new in it.
 
 | Refactoring | Before | After |
 |:--|:--|:--|
@@ -154,6 +156,7 @@ Table of Contents
       * [Python Benchmark](documentation/accuracy.md#python-benchmark)
 	  * [Kotlin Benchmark](documentation/accuracy.md#kotlin-benchmark)
       * [JavaScript Benchmark](documentation/accuracy.md#javascript-benchmark)
+      * [Elixir (no benchmark yet)](documentation/accuracy.md#elixir)
    * [How to build RefactoringMiner](documentation/how-to.md#how-to-build-refactoringminer)
    * [How to test RefactoringMiner](documentation/how-to.md#how-to-test-refactoringminer)
    * [How to use RefactoringMiner as a maven dependency](documentation/how-to.md#how-to-use-refactoringminer-as-a-maven-dependency)
@@ -372,6 +375,68 @@ Our tool can match Javadoc and inline comments with formatting changes. You can 
 	9. Split Fixture
 </details>
 
+<details>
+<summary>Elixir-specific (57), from the <a href="https://github.com/lucasvegi/Elixir-Refactorings">catalog of Elixir refactorings</a></summary>
+
+	1. Transform Nested If Into Cond (Transform nested "if" statements into a "cond")
+	2. Transform If With Pattern Matching Into Case (Transform "if" statements using pattern matching into a "case")
+	3. Transform Negated Unless Into If (Transform "unless" with negated conditions into "if")
+	4. Remove Single Pipe (Remove single pipe)
+	5. Replace Function Call With Raw Value In Pipeline Start (Replace function call with raw value in a pipeline start)
+	6. Replace Enum With Stream (Replace "Enum" collections with "Stream")
+	7. Default Value For Absent Key In Map (Default value for an absent key in a Map)
+	8. Simplify Check By Using Truthness Condition (Simplifying checks by using truthness condition)
+	9. Reduce Boolean Equality Expression (Reducing a boolean equality expression)
+	10. Alias Expansion (Alias expansion)
+	11. Introduce Pattern Matching Over Parameter (Introduce pattern matching over a parameter)
+	12. Function Clauses To Case Clauses (Function clauses to/from case clauses)
+	13. Struct Guard To Matching (Struct guard to matching)
+	14. Turn Anonymous Into Local Function (Turning anonymous into local functions)
+	15. Transform To List Comprehension (Transform to list comprehension)
+	16. Nested List Functions To Comprehension (Nested list functions to comprehension)
+	17. List Comprehension Simplification (List comprehension simplifications)
+	18. Move With Clauses Without Pattern Matching (Moving "with" clauses without pattern matching)
+	19. Remove Redundant Last Clause In With (Remove redundant last clause in "with")
+	20. Move Expression Out Of Case (Move expression out of case)
+	21. Eliminate Single Branch (Eliminate single branch)
+	22. Replace Nested Conditional In Case With Guards (Replace a nested conditional in a "case" statement with guards)
+	23. Transform List Appends And Subtracts (Transforming list appends and subtracts)
+	24. Improve List Appending Performance (Improving list appending performance)
+	25. Replace Pipeline With Function (Replace pipeline with a function)
+	26. Replace Meta With Normal Function Application (From meta to normal function application)
+	27. Remove Unnecessary Length (Remove unnecessary calls to length/1)
+	28. Remove Import (Remove import attributes)
+	29. Introduce Import (Introduce import)
+	30. Add Function Specification (Typing parameters and return values)
+	31. Equality Guard To Pattern Matching (Equality guard to pattern matching)
+	32. Simplify Guard Sequence (Simplifying guard sequences)
+	33. Eliminate Struct Field Access (Struct field access elimination)
+	34. Simplify Nested Struct Matching (Simplifying pattern matching with nested structs)
+	35. Introduce Enum Map (Introduce Enum.map/2)
+	36. Merge Matches Into List Pattern (Merging match expressions into a list pattern)
+	37. Remove Nested Conditional In Function Call (Remove nested conditional statements in function calls)
+	38. Simplify Ecto Schema Fields (Simplifying Ecto schema fields validation)
+	39. Remove Dead Code (Remove dead code)
+	40. Introduce Duplicate Definition (Introduce a temporary duplicate definition)
+	41. Introduce Overloading (Introduce overloading)
+	42. Reuse Static Structure (Static structure reuse)
+	43. Widen Definition Scope (Widen or narrow definition scope)
+	44. Convert Closure (Closure conversion)
+	45. Define Map Subset (Defining a subset of a Map)
+	46. Modify Map Keys (Modifying keys in a Map)
+	47. Pipeline Using With (Pipeline using "with")
+	48. Group Parameters In Tuple (Grouping parameters in tuple)
+	49. Inline Macro (Inline macro)
+	50. Tuple To Struct (From tuple to struct)
+	51. Guards To Conditionals (Converts guards to conditionals)
+	52. Add Type Declaration (Add type declarations and contracts)
+	53. Introduce Process (Introduce processes)
+	54. Add Tag To Messages (Add a tag to messages)
+	55. Register Process (Register a process)
+	56. Extract Behaviour (Behaviour extraction)
+	57. Inline Behaviour (Behaviour inlining)
+</details>
+
 # Contributors
 * [Nikolaos Tsantalis](https://github.com/tsantalis): Core + APIs
 * [Tanzim Hossain Romel](https://github.com/thromel):
@@ -383,6 +448,7 @@ Our tool can match Javadoc and inline comments with formatting changes. You can 
 * [Antonino Guarraci](https://github.com/antoguarr): C++ support with Eclipse CDT Parser
 * [Parsa Hejazi](https://github.com/Pogut): [RefactoringMiner Chrome MV3 extension](https://github.com/Pogut/refactoringminer-action-extension) + [RefactoringMiner PR GitHub Action](https://github.com/Pogut/RefactoringMiner-action)
 * [Dimitris Kalaitzidis](https://github.com/dkalaitz): Lang AST infrastructure for multi-language extension
+* [Lucas Vegi](https://github.com/lucasvegi): Elixir support — initial version of the refactoring detection for Elixir, including the refactorings of the [Elixir refactoring catalog](https://github.com/lucasvegi/Elixir-Refactorings), developed with Claude (still needs manual validation)
 * [Danilo Ferreira e Silva](https://github.com/danilofes): Git repository mining infrastructure + APIs
 * [Pouria Alikhani Fard](https://github.com/pouryafard75): [AST diff](https://github.com/pouryafard75/RM-ASTDiff) + [AST diff benchmark](https://github.com/pouryafard75/DiffBenchmark)
 * [Victor Veloso](https://github.com/victorgveloso/): [Test-specific refactoring detection](https://github.com/victorgveloso/RefactoringMiner)

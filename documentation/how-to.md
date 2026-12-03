@@ -17,6 +17,9 @@ The available test suites are:
 * [src/test/java/org/refactoringminer/test/TestJavadocDiff](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestJavadocDiff.java): Tests the comment and Javadoc mapping accuracy of RefactoringMiner
 * [src/test/java/org/refactoringminer/test/TestCommandLine](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestCommandLine.java): Tests the command-line functionality of RefactoringMiner
 * [src/test/java/org/refactoringminer/test/TestParameterizeTestRefactoring](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestParameterizeTestRefactoring.java): Tests the Parameterize Test Refactoring detection
+* [src/test/java/org/refactoringminer/test/TestElixirRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirRefactorings.java): Tests the detection of refactorings in Elixir code (Rename, Extract and Move Method, Rename Class, and others)
+* [src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings.java): Tests the detection of the refactorings of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings), each on its example in the catalog, and their names in the catalog in the output
+* [src/test/java/org/refactoringminer/test/TestElixirLangAST](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirLangAST.java): Tests the Lang AST built from Elixir code (run all the Elixir tests with `./gradlew test --tests '*Elixir*'`)
 * [src/test/java/org/refactoringminer/astDiff/tests/Defects4JPerfectDiffTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/Defects4JPerfectDiffTest.java): Tests the AST node mapping accuracy of RefactoringMiner on the Defects4J dataset
 * [src/test/java/org/refactoringminer/astDiff/tests/RefactoringOraclePerfectDiffTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/RefactoringOraclePerfectDiffTest.java): Tests the AST node mapping accuracy of RefactoringMiner on the Refactoring Oracle dataset
 * [src/test/java/org/refactoringminer/astDiff/tests/SpecificCasesTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/SpecificCasesTest.java): Tests the AST node mapping accuracy of RefactoringMiner on some specific cases
@@ -90,6 +93,8 @@ If you don't want to clone locally the repository, run:
     > ./RefactoringMiner -gc https://github.com/danilofes/refactoring-toy-example.git 36287f7c3b09eff78395267a3ac0d7da067863fd 10
 
 **For all options you can add the `-json <path-to-json-file>` command arguments to save the JSON output in a file. The results are appended to the file after each processed commit.**
+
+A refactoring of Elixir code (`.ex` and `.exs` files) also has its name in the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) in the JSON output, in a `catalogName` field, i.e., `"catalogName": "Extract constant"` for an Extract Attribute.
 
 For the `-gc` and `-gp` options you must provide a valid OAuth token in the `github-oauth.properties` file stored in the `bin` folder.
 You can generate an OAuth token in GitHub `Settings` -> `Developer settings` -> `Personal access tokens`.

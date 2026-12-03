@@ -417,3 +417,10 @@ As of **November 13, 2026** the precision and recall of RefactoringMiner on this
 |Merge Conditional| 2  |  0  |  0  | 1.000  | 1.000|
 |Move Code| 1  |  0  |  0  | 1.000  | 1.000|
 |Replace Conditional With Ternary| 3  |  0  |  0  | 1.000  | 1.000|
+
+## Elixir
+There is no Elixir benchmark yet, so the precision and recall of the Elixir support are not known.
+The Elixir support is an initial version, developed by [Lucas Vegi](https://github.com/lucasvegi) with Claude, and its detections still need a systematic manual validation.
+So far:
+* each refactoring of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) that RefactoringMiner covers is detected on its example in the catalog, and not detected on code that changes in another way ([TestElixirCatalogRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings.java));
+* the refactorings detected on about 400 commits each of [Phoenix](https://github.com/phoenixframework/phoenix) and [Ecto](https://github.com/elixir-ecto/ecto), and candidate commits for the catalog refactorings, were checked by hand while each group of refactorings was implemented.
