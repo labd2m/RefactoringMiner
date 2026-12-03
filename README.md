@@ -16,7 +16,7 @@
 |<img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Typescript_logo_2020.svg" alt="TypeScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Create benchmark</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" alt ="JavaScript" width="30"/> | ✅ | ✅ | <ul><li>- [x] swc4j Parser</li><li>- [ ] Validate precision/recall</li></ul> |
 |<img src="https://upload.wikimedia.org/wikipedia/commons/1/18/C_Programming_Language.svg" alt ="C" width="30"/> <img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" alt ="C++" width="30"/> | ✅ | ✅ | <ul><li>- [x] Eclipse CDT Parser</li></ul> |
-|Elixir ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [ ] Create benchmark</li></ul> |
+|Elixir ([details](#elixir-support)) | ✅ | ✅ | <ul><li>- [x] Lang AST (hand-written parser)</li><li>- [x] ExUnit tests as methods</li><li>- [x] 9 refactorings of the Elixir catalog</li><li>- [ ] Create benchmark</li></ul> |
 
 ### Cross-language diff scenarios supported by RefactoringMiner:
 | Languages | Case studies |
@@ -36,7 +36,21 @@ How Elixir code is mapped to the model:
 * ExUnit `test`, `describe`, `setup`, `setup_all` and `property` blocks are methods named after their description (i.e., `test_get_user_1_returns_the_user`). A `@tag` is an annotation of the test that follows it, so a moved test carries its tags and a changed tag is a Modify Method Annotation; `@moduletag` and `@describetag` are not module attributes.
 * `if`, `unless`, `case`, `cond`, `with`, `for`, `try`, `receive` and `raise` are statements, and pipes are calls with the piped value as first argument (`user |> Repo.preload(:posts)` is `Repo.preload(user, :posts)`).
 
-Refactorings covered by the Elixir tests (`TestElixirRefactorings`): Rename Method, Extract Method, Move Method between modules, Rename Class (module), Rename Parameter, Rename Variable, Extract Variable, Add Parameter and Rename Attribute (module attribute).
+Refactorings covered by the Elixir tests (`TestElixirRefactorings`): Rename Method, Extract Method, Move Method between modules, Rename Class (module), Rename Parameter, Rename Variable, Extract Variable, Add Parameter and Rename Attribute and Extract Attribute (module attribute, i.e., a literal replaced by `@pi`).
+
+Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings) detected inside the matched functions (`TestElixirCatalogRefactorings`, one test per refactoring with the example of the catalog). They are detected on the original Elixir syntax, which the Lang AST normalizes (a pipe is a call, a cond is a chain of ifs), by `ElixirCatalogRefactoringDetector`: a form before is gone from a function and the form after, with the same key, is new in it.
+
+| Refactoring | Before | After |
+|:--|:--|:--|
+| Transform Nested If Into Cond | `if a do .. else if b do .. end end` | `cond do a -> ..; b -> ..; true -> .. end` |
+| Transform If With Pattern Matching Into Case | `if {:ok, c} = File.read(f) do .. end` | `case File.read(f) do {:ok, c} -> .. end` |
+| Transform Negated Unless Into If | `unless !allowed? do .. end` | `if allowed? do .. end` |
+| Remove Single Pipe | `list \|> Enum.reverse()` | `Enum.reverse(list)` |
+| Replace Function Call With Raw Value In Pipeline Start | `Enum.map(list, f) \|> Enum.sort()` | `list \|> Enum.map(f) \|> Enum.sort()` |
+| Replace Enum With Stream | `list \|> Enum.map(f) \|> Enum.sum()` | `list \|> Stream.map(f) \|> Enum.sum()` |
+| Default Value For Absent Key In Map | `if Map.has_key?(m, k), do: m[k], else: d` | `Map.get(m, k, d)` |
+| Simplify Check By Using Truthness Condition | `if is_nil(x), do: d, else: x` | `x \|\| d` |
+| Reduce Boolean Equality Expression | `x == a or x == b` | `x in [a, b]` |
 
 To run the Elixir tests:
 ```shell

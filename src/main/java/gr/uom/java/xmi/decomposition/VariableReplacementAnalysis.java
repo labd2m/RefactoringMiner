@@ -1492,12 +1492,15 @@ public class VariableReplacementAnalysis {
 						String before = argumentBefore != null ? argumentBefore : replacement.getBefore();
 						for(UMLAttribute addedAttribute : addedAttributes) {
 							VariableDeclaration declaration2 = addedAttribute.getVariableDeclaration();
-							boolean attributeReplacesExpression = addedAttribute.getName().equals(after) || after.equals(addedAttribute.getNonQualifiedClassName() + "." + addedAttribute.getName());
+							//an Elixir module attribute is read as self.name, i.e., @pi is self.pi, which is no imported type
+							boolean elixirAttributeRead = (addedAttribute.getLocationInfo().getFilePath().endsWith(".ex") || addedAttribute.getLocationInfo().getFilePath().endsWith(".exs")) &&
+									after.equals("self." + addedAttribute.getName());
+							boolean attributeReplacesExpression = addedAttribute.getName().equals(after) || after.equals(addedAttribute.getNonQualifiedClassName() + "." + addedAttribute.getName()) || elixirAttributeRead;
 							LeafExpression extractedPrefix = attributeReplacesExpression ? null : extractedPrefixOfStringLiteral(addedAttribute, after, before);
 							if(attributeReplacesExpression || extractedPrefix != null) {
 								boolean attributeInAddedClass = attributesInAddedClasses.containsKey(addedAttribute.getClassName()) && attributesInAddedClasses.get(addedAttribute.getClassName()).contains(addedAttribute);							
 								LeafExpression leafExpression = extractedPrefix != null ? extractedPrefix : extractInlineCondition(declaration2, replacement, before, attributeInAddedClass);
-								if(leafExpression != null && !classDiff.getOriginalClass().importsType(after) && !parameterNameList2.contains(after)) {
+								if(leafExpression != null && (elixirAttributeRead || !classDiff.getOriginalClass().importsType(after)) && !parameterNameList2.contains(after)) {
 									UMLAbstractClass nextClass = modelDiff !=  null ? modelDiff.findClassInChildModel(addedAttribute.getClassName()) : classDiff.getNextClass();
 									ExtractAttributeRefactoring refactoring = new ExtractAttributeRefactoring(addedAttribute, classDiff.getOriginalClass(), nextClass, insideExtractedOrInlinedMethod);
 									if(refactorings.contains(refactoring)) {

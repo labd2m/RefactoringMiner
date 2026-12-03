@@ -5653,6 +5653,8 @@ public class UMLModelDiff {
 		refactorings.addAll(inferredMoveOperationRefactorings);
 		removeFalseMappingsOfExtractedAndInlinedCode();
 		commentsMovedBetweenElements = CommentsMovedBetweenElements.match(this, refactorings);
+		//the refactorings of the catalog of Elixir refactorings inside the matched functions, on their original Elixir syntax
+		refactorings.addAll(ElixirCatalogRefactoringDetector.detect(this, parentModel, childModel));
 		return filterOutDuplicateRefactorings(refactorings);
 	}
 

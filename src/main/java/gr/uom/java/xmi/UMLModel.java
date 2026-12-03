@@ -30,6 +30,8 @@ public class UMLModel {
     private boolean partial;
     private Map<String, TreeContext> treeContextMap = new LinkedHashMap<>();
     private Map<String, List<UMLComment>> commentMap = new LinkedHashMap<>();
+    //the source of the Elixir files, whose original syntax the Elixir refactorings are detected on, i.e., a pipe or a cond
+    private Map<String, String> elixirSourceMap = new LinkedHashMap<>();
 
     public UMLModel(Set<String> repositoryDirectories) {
     	this.repositoryDirectories = repositoryDirectories;
@@ -46,6 +48,10 @@ public class UMLModel {
 
 	public Map<String, List<UMLComment>> getCommentMap() {
 		return commentMap;
+	}
+
+	public Map<String, String> getElixirSourceMap() {
+		return elixirSourceMap;
 	}
 
 	public boolean isPartial() {
