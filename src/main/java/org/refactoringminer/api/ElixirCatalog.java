@@ -25,6 +25,14 @@ public class ElixirCatalog {
 		NAMES.put(RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, "Default value for an absent key in a Map");
 		NAMES.put(RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS, "Simplifying checks by using truthness condition");
 		NAMES.put(RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, "Reducing a boolean equality expression");
+		NAMES.put(RefactoringType.EXPAND_ALIAS, "Alias expansion");
+		NAMES.put(RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER, "Introduce pattern matching over a parameter");
+		NAMES.put(RefactoringType.FUNCTION_CLAUSES_TO_CASE_CLAUSES, "Function clauses to/from case clauses");
+		NAMES.put(RefactoringType.STRUCT_GUARD_TO_MATCHING, "Struct guard to matching");
+		NAMES.put(RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION, "Turning anonymous into local functions");
+		NAMES.put(RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, "Transform to list comprehension");
+		NAMES.put(RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION, "Nested list functions to comprehension");
+		NAMES.put(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "List comprehension simplifications");
 		//the refactorings of the catalog that are detected with a type shared with the other languages
 		NAMES.put(RefactoringType.RENAME_METHOD, "Rename an identifier");
 		NAMES.put(RefactoringType.RENAME_VARIABLE, "Rename an identifier");
