@@ -132,7 +132,15 @@ public enum RefactoringType {
 	REPLACE_ENUM_WITH_STREAM("Replace Enum With Stream", "Replace Enum With Stream (.+) to (.+) in method (.+) from class (.+)"),
 	DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP("Default Value For Absent Key In Map", "Default Value For Absent Key In Map (.+) to (.+) in method (.+) from class (.+)"),
 	SIMPLIFY_CHECK_BY_USING_TRUTHNESS("Simplify Check By Using Truthness Condition", "Simplify Check By Using Truthness Condition (.+) to (.+) in method (.+) from class (.+)"),
-	REDUCE_BOOLEAN_EQUALITY_EXPRESSION("Reduce Boolean Equality Expression", "Reduce Boolean Equality Expression (.+) to (.+) in method (.+) from class (.+)");
+	REDUCE_BOOLEAN_EQUALITY_EXPRESSION("Reduce Boolean Equality Expression", "Reduce Boolean Equality Expression (.+) to (.+) in method (.+) from class (.+)"),
+	INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER("Introduce Pattern Matching Over Parameter", "Introduce Pattern Matching Over Parameter (.+) to (.+) in method (.+) from class (.+)"),
+	FUNCTION_CLAUSES_TO_CASE_CLAUSES("Function Clauses To Case Clauses", "Function Clauses To Case Clauses (.+) to (.+) in method (.+) from class (.+)"),
+	STRUCT_GUARD_TO_MATCHING("Struct Guard To Matching", "Struct Guard To Matching (.+) to (.+) in method (.+) from class (.+)"),
+	TURN_ANONYMOUS_INTO_LOCAL_FUNCTION("Turn Anonymous Into Local Function", "Turn Anonymous Into Local Function (.+) to (.+) in method (.+) from class (.+)"),
+	TRANSFORM_TO_LIST_COMPREHENSION("Transform To List Comprehension", "Transform To List Comprehension (.+) to (.+) in method (.+) from class (.+)"),
+	NESTED_LIST_FUNCTIONS_TO_COMPREHENSION("Nested List Functions To Comprehension", "Nested List Functions To Comprehension (.+) to (.+) in method (.+) from class (.+)"),
+	SIMPLIFY_LIST_COMPREHENSION("List Comprehension Simplification", "List Comprehension Simplification (.+) to (.+) in method (.+) from class (.+)"),
+	EXPAND_ALIAS("Alias Expansion", "Alias Expansion (.+) to (.+) in class (.+)");
 
 	private String displayName;
 	private Pattern regex;
@@ -258,7 +266,15 @@ public enum RefactoringType {
 		REPLACE_ENUM_WITH_STREAM,
 		DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP,
 		SIMPLIFY_CHECK_BY_USING_TRUTHNESS,
-		REDUCE_BOOLEAN_EQUALITY_EXPRESSION
+		REDUCE_BOOLEAN_EQUALITY_EXPRESSION,
+		INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER,
+		FUNCTION_CLAUSES_TO_CASE_CLAUSES,
+		STRUCT_GUARD_TO_MATCHING,
+		TURN_ANONYMOUS_INTO_LOCAL_FUNCTION,
+		TRANSFORM_TO_LIST_COMPREHENSION,
+		NESTED_LIST_FUNCTIONS_TO_COMPREHENSION,
+		SIMPLIFY_LIST_COMPREHENSION,
+		EXPAND_ALIAS
 	};
 
 	private RefactoringType(String displayName, String regex, int ... aggregateGroups) {

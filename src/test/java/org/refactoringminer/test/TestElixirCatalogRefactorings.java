@@ -27,7 +27,11 @@ public class TestElixirCatalogRefactorings {
 			RefactoringType.TRANSFORM_NEGATED_UNLESS_INTO_IF, RefactoringType.REMOVE_SINGLE_PIPE,
 			RefactoringType.REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START, RefactoringType.REPLACE_ENUM_WITH_STREAM,
 			RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS,
-			RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION);
+			RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, RefactoringType.EXPAND_ALIAS,
+			RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER, RefactoringType.FUNCTION_CLAUSES_TO_CASE_CLAUSES,
+			RefactoringType.STRUCT_GUARD_TO_MATCHING, RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION,
+			RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION,
+			RefactoringType.SIMPLIFY_LIST_COMPREHENSION);
 
 	private static List<Refactoring> detect(String before, String after) throws Exception {
 		UMLModel model1 = new UMLModelASTReader(Map.of("lib/example.ex", before), Set.of(""), false).getUmlModel();
@@ -37,16 +41,24 @@ public class TestElixirCatalogRefactorings {
 
 	/** the refactoring of the type is detected once, with the fragments in its description, and no other refactoring of the catalog is */
 	/** the names of the catalog, as written in it */
-	private static final Map<RefactoringType, String> CATALOG_NAMES = Map.of(
-			RefactoringType.TRANSFORM_NESTED_IF_INTO_COND, "Transform nested \"if\" statements into a \"cond\"",
-			RefactoringType.TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE, "Transform \"if\" statements using pattern matching into a \"case\"",
-			RefactoringType.TRANSFORM_NEGATED_UNLESS_INTO_IF, "Transform \"unless\" with negated conditions into \"if\"",
-			RefactoringType.REMOVE_SINGLE_PIPE, "Remove single pipe",
-			RefactoringType.REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START, "Replace function call with raw value in a pipeline start",
-			RefactoringType.REPLACE_ENUM_WITH_STREAM, "Replace \"Enum\" collections with \"Stream\"",
-			RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, "Default value for an absent key in a Map",
-			RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS, "Simplifying checks by using truthness condition",
-			RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, "Reducing a boolean equality expression");
+	private static final Map<RefactoringType, String> CATALOG_NAMES = Map.ofEntries(
+			Map.entry(RefactoringType.TRANSFORM_NESTED_IF_INTO_COND, "Transform nested \"if\" statements into a \"cond\""),
+			Map.entry(RefactoringType.TRANSFORM_IF_WITH_PATTERN_MATCHING_INTO_CASE, "Transform \"if\" statements using pattern matching into a \"case\""),
+			Map.entry(RefactoringType.TRANSFORM_NEGATED_UNLESS_INTO_IF, "Transform \"unless\" with negated conditions into \"if\""),
+			Map.entry(RefactoringType.REMOVE_SINGLE_PIPE, "Remove single pipe"),
+			Map.entry(RefactoringType.REPLACE_FUNCTION_CALL_WITH_RAW_VALUE_IN_PIPELINE_START, "Replace function call with raw value in a pipeline start"),
+			Map.entry(RefactoringType.REPLACE_ENUM_WITH_STREAM, "Replace \"Enum\" collections with \"Stream\""),
+			Map.entry(RefactoringType.DEFAULT_VALUE_FOR_ABSENT_KEY_IN_MAP, "Default value for an absent key in a Map"),
+			Map.entry(RefactoringType.SIMPLIFY_CHECK_BY_USING_TRUTHNESS, "Simplifying checks by using truthness condition"),
+			Map.entry(RefactoringType.REDUCE_BOOLEAN_EQUALITY_EXPRESSION, "Reducing a boolean equality expression"),
+			Map.entry(RefactoringType.EXPAND_ALIAS, "Alias expansion"),
+			Map.entry(RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER, "Introduce pattern matching over a parameter"),
+			Map.entry(RefactoringType.FUNCTION_CLAUSES_TO_CASE_CLAUSES, "Function clauses to/from case clauses"),
+			Map.entry(RefactoringType.STRUCT_GUARD_TO_MATCHING, "Struct guard to matching"),
+			Map.entry(RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION, "Turning anonymous into local functions"),
+			Map.entry(RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, "Transform to list comprehension"),
+			Map.entry(RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION, "Nested list functions to comprehension"),
+			Map.entry(RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "List comprehension simplifications"));
 
 	private static void assertOnly(List<Refactoring> refactorings, RefactoringType type, String... fragments) {
 		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
@@ -59,6 +71,19 @@ public class TestElixirCatalogRefactorings {
 		//the refactoring is shown with its name in the catalog
 		assertEquals(Optional.of(CATALOG_NAMES.get(type)), ElixirCatalog.nameOf(refactoring));
 		assertTrue(refactoring.toJSON().contains("\"catalogName\": \"" + CATALOG_NAMES.get(type).replace("\"", "\\\"") + "\""), refactoring.toJSON());
+	}
+
+	/** the refactorings of the catalog are all of the type, count of them, with the fragments in their descriptions */
+	private static void assertAll(List<Refactoring> refactorings, RefactoringType type, int count, String... fragments) {
+		List<Refactoring> catalog = refactorings.stream().filter(r -> CATALOG_TYPES.contains(r.getRefactoringType())).toList();
+		assertEquals(count, catalog.size(), "expected " + count + " " + type + " in " + refactorings);
+		for (Refactoring refactoring : catalog) {
+			assertEquals(type, refactoring.getRefactoringType(), refactorings.toString());
+			for (String fragment : fragments) {
+				assertTrue(refactoring.toString().contains(fragment), fragment + " not in " + refactoring);
+			}
+			assertEquals(Optional.of(CATALOG_NAMES.get(type)), ElixirCatalog.nameOf(refactoring));
+		}
 	}
 
 	private static void assertNoCatalogRefactoring(List<Refactoring> refactorings) {
@@ -408,6 +433,231 @@ public class TestElixirCatalogRefactorings {
 				    c = list |> Stream.map(&(&1 * 3)) |> Stream.run()
 				    {a, b, c}
 				  end
+				end
+				""";
+		assertNoCatalogRefactoring(detect(before, after));
+	}
+
+	// ---------------------------------------------------------------- batch 2: modules, function clauses, anonymous functions, comprehensions
+
+	@Test
+	public void testAliasExpansion() throws Exception {
+		String before = """
+				defmodule Example do
+				  alias Foo.Bar.{Baz, Boom}
+
+				  def run, do: {Baz.new(), Boom.new()}
+				end
+				""";
+		String after = """
+				defmodule Example do
+				  alias Foo.Bar.Baz
+				  alias Foo.Bar.Boom
+
+				  def run, do: {Baz.new(), Boom.new()}
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.EXPAND_ALIAS, "alias Foo.Bar.{Baz, Boom}", "alias Foo.Bar.Baz; alias Foo.Bar.Boom", "in class Example");
+	}
+
+	@Test
+	public void testIntroducePatternMatchingOverParameter() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def fibonacci(n) when is_integer(n) do
+				    case n do
+				      0 -> 0
+				      1 -> 1
+				      _ -> fibonacci(n-1) + fibonacci(n-2)
+				    end
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def fibonacci(0), do: 0
+				  def fibonacci(1), do: 1
+				  def fibonacci(n) when is_integer(n) do
+				    fibonacci(n-1) + fibonacci(n-2)
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.INTRODUCE_PATTERN_MATCHING_OVER_PARAMETER, "case n do", "def fibonacci(0), do: 0", "fibonacci");
+	}
+
+	@Test
+	public void testFunctionClausesToCaseClauses() throws Exception {
+		String before = """
+				defmodule Foo do
+				  def merge_sort([]), do: []
+				  def merge_sort([h]), do: [h]
+
+				  def merge_sort(list) do
+				    half = length(list) |> div(2)
+				    right = merge_sort(Enum.take(list, half))
+				    left = merge_sort(Enum.drop(list, half))
+				    merge(right, left)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Foo do
+				  def merge_sort(list) do
+				    case list do
+				      []  -> []
+				      [h] -> [h]
+				      _   ->  half = length(list) |> div(2)
+				              right = merge_sort(Enum.take(list, half))
+				              left = merge_sort(Enum.drop(list, half))
+				              merge(right, left)
+				    end
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.FUNCTION_CLAUSES_TO_CASE_CLAUSES, "def merge_sort([]), do: []", "case list do");
+	}
+
+	@Test
+	public void testStructGuardToMatching() throws Exception {
+		String before = """
+				defmodule Order do
+				  def discount(struct, value) when is_struct(struct, Order) do
+				    %Order{struct | total: struct.total * value}
+				  end
+				end
+				""";
+		String after = """
+				defmodule Order do
+				  def discount(%Order{} = struct, value) do
+				    %Order{struct | total: struct.total * value}
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.STRUCT_GUARD_TO_MATCHING, "when is_struct(struct, Order)", "def discount(%Order{} = struct, value)");
+	}
+
+	@Test
+	public void testTurnAnonymousIntoLocalFunction() throws Exception {
+		String before = """
+				defmodule Lambda do
+				  def foo(list) do
+				    Enum.map(list, fn x -> x * 2 end)
+				  end
+
+				  def bar(list) do
+				    Enum.map_every(list, 3, fn x -> x * 2 end)
+				  end
+				end
+				""";
+		String after = """
+				defmodule Lambda do
+				  def double(y) do
+				    y * 2
+				  end
+
+				  def foo(list) do
+				    Enum.map(list, &double/1)
+				  end
+
+				  def bar(list) do
+				    Enum.map_every(list, 3, &double/1)
+				  end
+				end
+				""";
+		//the lambda is lifted in foo and in bar, and the new function names its parameter differently
+		assertAll(detect(before, after), RefactoringType.TURN_ANONYMOUS_INTO_LOCAL_FUNCTION, 2, "fn x -> x * 2 end", "&double/1");
+	}
+
+	@Test
+	public void testTransformToListComprehension() throws Exception {
+		String before = """
+				defmodule Numbers do
+				  def squares(list), do: Enum.map(list, &(&1 * &1))
+				  def evens(list), do: Enum.filter(list, fn n -> rem(n, 2) == 0 end)
+				end
+				""";
+		String after = """
+				defmodule Numbers do
+				  def squares(list), do: for x <- list, do: x * x
+				  def evens(list), do: for x <- list, rem(x, 2) == 0, do: x
+				end
+				""";
+		assertAll(detect(before, after), RefactoringType.TRANSFORM_TO_LIST_COMPREHENSION, 2, "for x <- list");
+	}
+
+	@Test
+	public void testNestedListFunctionsToComprehension() throws Exception {
+		String before = """
+				defmodule Numbers do
+				  def even_squares(list) do
+				    Enum.filter(list, &(rem(&1, 2) == 0)) |> Enum.map(&(&1 * &1))
+				  end
+				end
+				""";
+		String after = """
+				defmodule Numbers do
+				  def even_squares(list) do
+				    for x <- list, rem(x, 2) == 0, do: x * x
+				  end
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.NESTED_LIST_FUNCTIONS_TO_COMPREHENSION,
+				"Enum.filter(list, &(rem(&1, 2) == 0)) |> Enum.map(&(&1 * &1))", "for x <- list, rem(x, 2) == 0, do: x * x");
+	}
+
+	@Test
+	public void testListComprehensionSimplification() throws Exception {
+		String before = """
+				defmodule Numbers do
+				  def squares(list), do: for x <- list, do: x * x
+				end
+				""";
+		String after = """
+				defmodule Numbers do
+				  def squares(list), do: Enum.map(list, fn y -> y * y end)
+				end
+				""";
+		assertOnly(detect(before, after), RefactoringType.SIMPLIFY_LIST_COMPREHENSION, "for x <- list, do: x * x", "Enum.map(list, fn y -> y * y end)");
+	}
+
+	@Test
+	public void testBatch2ChangedCodeIsNotARefactoring() throws Exception {
+		//one name of the multi alias is not aliased any more; the case and the clauses have other bodies; the guard is gone without a pattern;
+		//the lambda is replaced by a capture of a function that was there before; the comprehension computes another value
+		String before = """
+				defmodule Changed do
+				  alias Foo.Bar.{Baz, Boom}
+
+				  def kind(n) do
+				    case n do
+				      0 -> :zero
+				      _ -> :other
+				    end
+				  end
+
+				  def total(order) when is_struct(order, Order), do: order.total
+
+				  def triple(y), do: y * 3
+
+				  def doubled(list), do: Enum.map(list, fn x -> x * 2 end)
+
+				  def squares(list), do: Enum.map(list, &(&1 * &1))
+				end
+				""";
+		String after = """
+				defmodule Changed do
+				  alias Foo.Bar.Baz
+
+				  def kind(0), do: :none
+				  def kind(_), do: :other
+
+				  def total(order), do: order.total
+
+				  def triple(y), do: y * 3
+
+				  def doubled(list), do: Enum.map(list, &triple/1)
+
+				  def squares(list), do: for x <- list, do: x * x * x
 				end
 				""";
 		assertNoCatalogRefactoring(detect(before, after));

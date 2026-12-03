@@ -51,6 +51,14 @@ Refactorings of the [catalog of Elixir refactorings](https://github.com/lucasveg
 | Default Value For Absent Key In Map | `if Map.has_key?(m, k), do: m[k], else: d` | `Map.get(m, k, d)` |
 | Simplify Check By Using Truthness Condition | `if is_nil(x), do: d, else: x` | `x \|\| d` |
 | Reduce Boolean Equality Expression | `x == a or x == b` | `x in [a, b]` |
+| Alias Expansion | `alias Foo.Bar.{Baz, Boom}` | `alias Foo.Bar.Baz` and `alias Foo.Bar.Boom` |
+| Introduce Pattern Matching Over Parameter | `def f(n) do case n do 0 -> a; _ -> b end end` | `def f(0), do: a` and `def f(n), do: b` |
+| Function Clauses To Case Clauses | `def f([]), do: a` and `def f(list), do: b` | `def f(list) do case list do [] -> a; _ -> b end end` |
+| Struct Guard To Matching | `def f(s) when is_struct(s, Order)` | `def f(%Order{} = s)` |
+| Turn Anonymous Into Local Function | `Enum.map(list, fn x -> x * 2 end)` | `Enum.map(list, &double/1)`, with a new `def double(x), do: x * 2` |
+| Transform To List Comprehension | `Enum.map(list, &(&1 * &1))` | `for x <- list, do: x * x` |
+| Nested List Functions To Comprehension | `Enum.filter(list, p) \|> Enum.map(f)` | `for x <- list, p(x), do: f(x)` |
+| List Comprehension Simplification | `for x <- list, do: x * x` | `Enum.map(list, &(&1 * &1))` |
 
 In the JSON output (and in the descriptions of the MCP server), a refactoring of Elixir code also has its name in the catalog, in a `catalogName` field and at the end of its description, i.e., `"catalogName": "Extract constant"` and `Extract Attribute pi in class Circle (Elixir catalog: Extract constant)`. The refactorings of the catalog that RefactoringMiner detects with a type shared with the other languages are named after the catalog too:
 
