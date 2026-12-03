@@ -13,6 +13,7 @@ import extension.ast.builder.elixir.ElixirASTBuilder;
 import extension.ast.node.declaration.LangMethodDeclaration;
 import extension.ast.node.declaration.LangTypeDeclaration;
 import extension.ast.node.expression.LangAssignment;
+import extension.ast.node.metadata.LangAnnotation;
 import extension.ast.node.statement.LangImportStatement;
 import extension.ast.node.statement.LangReturnStatement;
 import extension.ast.node.statement.LangSwitchStatement;
@@ -124,5 +125,43 @@ public class TestElixirLangAST {
 		LangTypeDeclaration test = cu.getTypes().get(0);
 		assertEquals(1, test.getMethods().size());
 		assertEquals("test_get_user_1_returns_the_user", test.getMethods().get(0).getName());
+	}
+
+	@Test
+	public void testExUnitTagsAreAnnotationsOfTheirTests() {
+		String source = """
+				defmodule MyApp.RepoTest do
+				  use ExUnit.Case
+				  @moduletag :integration
+				  @timeout 1_000
+
+				  describe "insert" do
+				    @describetag database: :postgres
+
+				    @tag database: :mssql
+				    test "inserts a row" do
+				      assert :ok == :ok
+				    end
+
+				    test "rejects a duplicate" do
+				      assert :error == :error
+				    end
+				  end
+				end
+				""";
+		LangCompilationUnit cu = ElixirASTBuilder.parse(source);
+		LangTypeDeclaration test = cu.getTypes().get(0);
+		//@moduletag, @describetag and @tag are not attributes of the module, unlike @timeout
+		assertEquals(List.of("timeout"), test.getClassLevelAssignments().stream()
+				.map(a -> ((extension.ast.node.expression.LangSimpleName) a.getLeftSide()).getIdentifier()).toList());
+		//@tag is an annotation of the test that follows it only
+		assertEquals(2, test.getMethods().size());
+		assertEquals(1, annotations(test.getMethods().get(0)).size());
+		assertEquals("tag", annotations(test.getMethods().get(0)).get(0).getName().getIdentifier());
+		assertEquals(0, annotations(test.getMethods().get(1)).size());
+	}
+
+	private static List<LangAnnotation> annotations(LangMethodDeclaration method) {
+		return method.getChildren().stream().filter(LangAnnotation.class::isInstance).map(LangAnnotation.class::cast).toList();
 	}
 }

@@ -44,7 +44,9 @@ public class ElixirASTBuilder {
     private static final Set<String> IMPORTS = Set.of("alias", "import", "require", "use");
     private static final Set<String> IGNORED_ATTRIBUTES = Set.of("type", "typep", "opaque", "callback", "macrocallback", "optional_callbacks",
             "typedoc", "behaviour", "derive", "dialyzer", "compile", "on_load", "before_compile", "after_compile", "on_definition",
-            "external_resource", "vsn", "deprecated", "since", "nifs");
+            "external_resource", "vsn", "deprecated", "since", "nifs",
+            //the ExUnit tags of all the tests of a module or a describe block, which are not attributes of the module
+            "moduletag", "describetag");
 
     private final String src;
     private final int[] lineStarts;
@@ -228,7 +230,8 @@ public class ElixirASTBuilder {
                         pendingSpec = value;
                         pendingSpecName = specName(value);
                     }
-                    case "impl" -> pendingAnnotations.add(statement);
+                    //@tag is metadata of the following ExUnit test, i.e., @tag database: :mssql, like @impl of the following function
+                    case "impl", "tag" -> pendingAnnotations.add(statement);
                     default -> {
                         if (IGNORED_ATTRIBUTES.contains(attribute)) {
                             continue;
@@ -277,7 +280,8 @@ public class ElixirASTBuilder {
                     continue;
                 }
                 if (("test".equals(call) || "setup".equals(call) || "setup_all".equals(call) || "property".equals(call)) && doBody(statement) != null) {
-                    functions.addTest(statement, testPrefix);
+                    functions.addTest(statement, testPrefix, pendingAnnotations);
+                    pendingAnnotations = new ArrayList<>();
                     continue;
                 }
             }
@@ -446,10 +450,11 @@ public class ElixirASTBuilder {
             return clause;
         }
 
-        void addTest(ElixirNode call, String prefix) {
+        void addTest(ElixirNode call, String prefix, List<ElixirNode> annotations) {
             Clause clause = new Clause();
             clause.definition = call;
             clause.test = true;
+            clause.annotations.addAll(annotations);
             String description = call.child(0) != null && (call.child(0).kind == Kind.STRING || call.child(0).kind == Kind.ATOM)
                     ? identifier(literalText(call.child(0))) : "";
             clause.name = call.value + "_" + prefix + description;
