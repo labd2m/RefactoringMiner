@@ -237,6 +237,60 @@ public class TestElixirRefactorings {
 	}
 
 	@Test
+	public void testMoveTaggedTestsToAnotherModule() throws Exception {
+		String before = """
+				defmodule MyApp.IntegrationTest do
+				  use ExUnit.Case
+
+				  @tag database: :postgres
+				  test "boots with postgres" do
+				    {:ok, app} = MyApp.boot(:postgres)
+				    assert app.repo == MyApp.Repo
+				    assert app.adapter == Ecto.Adapters.Postgres
+				  end
+
+				  @tag database: :mssql
+				  test "boots with mssql" do
+				    {:ok, app} = MyApp.boot(:mssql)
+				    assert app.repo == MyApp.Repo
+				    assert app.adapter == Ecto.Adapters.Tds
+				  end
+				end
+				""";
+		//the module is split into one module per database, like Phoenix f8e4226
+		String postgres = """
+				defmodule MyApp.PostgresIntegrationTest do
+				  use ExUnit.Case
+
+				  @tag database: :postgres
+				  test "boots with postgres" do
+				    {:ok, app} = MyApp.boot(:postgres)
+				    assert app.repo == MyApp.Repo
+				    assert app.adapter == Ecto.Adapters.Postgres
+				  end
+				end
+				""";
+		String mssql = """
+				defmodule MyApp.MSSQLIntegrationTest do
+				  use ExUnit.Case
+
+				  @tag database: :mssql
+				  test "boots with mssql" do
+				    {:ok, app} = MyApp.boot(:mssql)
+				    assert app.repo == MyApp.Repo
+				    assert app.adapter == Ecto.Adapters.Tds
+				  end
+				end
+				""";
+		List<Refactoring> refactorings = detect(
+				Map.of("test/integration_test.exs", before),
+				Map.of("test/postgres_integration_test.exs", postgres, "test/mssql_integration_test.exs", mssql));
+		assertDetected(refactorings, RefactoringType.MOVE_OPERATION, "test_boots_with_mssql", "MyApp.IntegrationTest", "MyApp.MSSQLIntegrationTest");
+		//the @tag moves with its test, it is not an attribute of the module
+		assertTrue(refactorings.stream().noneMatch(r -> r.getRefactoringType() == RefactoringType.MOVE_ATTRIBUTE), "unexpected Move Attribute in " + refactorings);
+	}
+
+	@Test
 	public void testRenameModuleAttribute() throws Exception {
 		String before = """
 				defmodule MyApp.Client do

@@ -33,7 +33,7 @@ How Elixir code is mapped to the model:
 * The clauses of `def`, `defp`, `defmacro`, `defmacrop`, `defguard`, `defguardp` and `defdelegate` with the same name and arity are one method, whose body is a switch over its clauses; `defp`/`defmacrop` are private.
 * Module attributes (`@timeout 5_000`) and `defstruct`/`defexception` fields are attributes; `@moduledoc`/`@doc` are documentation comments, `@spec` gives the return type and `@impl` is an annotation.
 * `alias`, `import`, `require` and `use` (including `alias MyApp.{A, B}`) are imports.
-* ExUnit `test`, `describe`, `setup`, `setup_all` and `property` blocks are methods named after their description (i.e., `test_get_user_1_returns_the_user`).
+* ExUnit `test`, `describe`, `setup`, `setup_all` and `property` blocks are methods named after their description (i.e., `test_get_user_1_returns_the_user`). A `@tag` is an annotation of the test that follows it, so a moved test carries its tags and a changed tag is a Modify Method Annotation; `@moduletag` and `@describetag` are not module attributes.
 * `if`, `unless`, `case`, `cond`, `with`, `for`, `try`, `receive` and `raise` are statements, and pipes are calls with the piped value as first argument (`user |> Repo.preload(:posts)` is `Repo.preload(user, :posts)`).
 
 Refactorings covered by the Elixir tests (`TestElixirRefactorings`): Rename Method, Extract Method, Move Method between modules, Rename Class (module), Rename Parameter, Rename Variable, Extract Variable, Add Parameter and Rename Attribute (module attribute).
