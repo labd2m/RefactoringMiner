@@ -15,7 +15,6 @@ import extension.ast.node.unit.LangCompilationUnit;
 import extension.base.LangSupportedEnum;
 import extension.base.lang.elixir.ElixirNode;
 import extension.base.lang.elixir.ElixirNode.Kind;
-import extension.base.lang.elixir.ElixirParser;
 import extension.base.lang.elixir.ElixirParsing;
 import extension.base.lang.elixir.ElixirToken.StringPart;
 import gr.uom.java.xmi.Visibility;
