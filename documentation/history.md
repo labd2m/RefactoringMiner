@@ -200,3 +200,5 @@ Elixir support (initial version, developed with Claude, still needs manual valid
 166. Register Process (Register a process)
 167. Extract Behaviour (Behaviour extraction)
 168. Inline Behaviour (Behaviour inlining)
+
+Elixir files can also be read with the official Elixir parser (Elixir 1.18 or later), with `-Drm.elixir.parser=official`; on the 10 most popular Elixir repositories, its trees are the same as those of the hand-written parser for 99.4% of the files, and it detects the same refactorings, except 42 false ones that the hand-written parser finds in files it misreads, and 3 that only the official parser finds (see [the comparison](accuracy.md#official-elixir-parser), [how to](how-to.md#how-to-read-elixir-files-with-the-official-elixir-parser)).

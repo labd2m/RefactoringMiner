@@ -20,6 +20,7 @@ The available test suites are:
 * [src/test/java/org/refactoringminer/test/TestElixirRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirRefactorings.java): Tests the detection of refactorings in Elixir code (Rename, Extract and Move Method, Rename Class, and others)
 * [src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirCatalogRefactorings.java): Tests the detection of the refactorings of the [catalog of Elixir refactorings](https://github.com/lucasvegi/Elixir-Refactorings), each on its example in the catalog, and their names in the catalog in the output
 * [src/test/java/org/refactoringminer/test/TestElixirLangAST](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirLangAST.java): Tests the Lang AST built from Elixir code (run all the Elixir tests with `./gradlew test --tests '*Elixir*'`)
+* [src/test/java/org/refactoringminer/test/TestElixirParsing](https://github.com/labd2m/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/test/TestElixirParsing.java): Tests the choice of the Elixir parser and the fallback from the official Elixir parser to the hand-written one (the tests that need Elixir are skipped when it is not installed); `RM_ELIXIR_PARSER=official ./gradlew test --tests '*Elixir*'` runs all the Elixir tests with the official parser
 * [src/test/java/org/refactoringminer/astDiff/tests/Defects4JPerfectDiffTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/Defects4JPerfectDiffTest.java): Tests the AST node mapping accuracy of RefactoringMiner on the Defects4J dataset
 * [src/test/java/org/refactoringminer/astDiff/tests/RefactoringOraclePerfectDiffTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/RefactoringOraclePerfectDiffTest.java): Tests the AST node mapping accuracy of RefactoringMiner on the Refactoring Oracle dataset
 * [src/test/java/org/refactoringminer/astDiff/tests/SpecificCasesTest](https://github.com/tsantalis/RefactoringMiner/blob/master/src/test/java/org/refactoringminer/astDiff/tests/SpecificCasesTest.java): Tests the AST node mapping accuracy of RefactoringMiner on some specific cases
@@ -234,3 +235,31 @@ To visualize the diff of a GitHub commit, run
 
 For the `--url` option you must provide a valid OAuth token in the `github-oauth.properties` file stored in the `bin` folder.
 You can generate an OAuth token in GitHub `Settings` -> `Developer settings` -> `Personal access tokens`.
+
+# How to read Elixir files with the official Elixir parser
+By default, RefactoringMiner reads Elixir files (`.ex` and `.exs`) with its own hand-written parser, which needs nothing but Java.
+It can read them with the official Elixir parser instead, through [Sourceror](https://github.com/doorgan/sourceror), which keeps the positions of the code:
+
+    > JAVA_OPTS="-Drm.elixir.parser=official" ./RefactoringMiner -c /path/to/phoenix 4a6a1d2
+
+or, with the same effect, `export RM_ELIXIR_PARSER=official` before running RefactoringMiner (also in the API, the tests and the MCP server).
+
+Requirements:
+* Elixir 1.18 or later, as `elixir` on the `PATH`, or given with `-Drm.elixir.executable=/path/to/bin/elixir`. Older versions lack the metadata of the parentheses that the trees need. It was tested with Elixir 1.18.4 on Erlang/OTP 25.
+* Nothing to download: Sourceror 1.13.0 is shipped inside RefactoringMiner (under the Apache License 2.0, see `src/main/resources/elixir/sourceror/NOTICE.md`), and compiled when the Elixir process starts, in about a second.
+
+RefactoringMiner starts one Elixir process for the whole run, sends it each file, and turns the official tree into the tree of the hand-written parser, so the rest of RefactoringMiner is unchanged.
+The analysis never stops for the parser. A file falls back to the hand-written parser, with a warning, when:
+* Elixir is not installed, cannot be run, or is older than 1.18: one warning for the run, i.e., `Warning: the official Elixir parser is unavailable (Elixir 1.18 or later is required, found 1.15.8); the built-in parser reads the Elixir files`;
+* the official parser rejects the file, as in a broken intermediate commit: `Warning: the official Elixir parser could not read lib/foo.ex (line 6: syntax error before: 'end'); the built-in parser reads it`;
+* its tree has a construct that the conversion does not support, or the parser takes more than 60 seconds.
+
+At the end of the run, RefactoringMiner prints how many files each parser read, and why each fallback happened, i.e., for the last 1000 commits of Phoenix LiveView, `Elixir files read by the official parser: 2418; by the built-in parser: 2 (0 by choice, 2 as a fallback: 2 rejected by the official parser, 0 not converted, 0 timed out, 0 with Elixir unavailable)`. A file is counted each time a model is built with it, i.e., once in each version of a commit. With `-Drm.elixir.parser.stats=counts.json`, the counts are also written as JSON, with the list of the files that fell back and why:
+
+```json
+{"official":2418,"builtin":0,"fallback":{"syntax":2,"unsupported":0,"timeout":0,"unavailable":0},"fallbacks":["SYNTAX lib/phoenix_live_view/colocated_js.ex: line 131: unexpected token: \"`\" (column 3, code point U+0060)", "..."]}
+```
+
+The official parser is slower: the benchmark of the 10 most popular Elixir repositories takes 64 minutes instead of 25, since each file, and each part of a file that the detectors of the catalog parse again, goes to the Elixir process and back. A file that is not Elixir code, such as the `.ex` templates of the generators of Phoenix, which hold EEx tags, falls back to the hand-written parser too.
+
+The docker image does not include Elixir, so the official parser is unavailable in it, and the hand-written parser reads the files.

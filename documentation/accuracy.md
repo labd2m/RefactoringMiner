@@ -497,3 +497,30 @@ What to read with care:
 * Add Function Specification leads because anoma/anoma typed its code in several commits, i.e., "Add return types to all the functions in ENock".
 
 A first run of this benchmark found 5 wrong detections of the new catalog types (4 Introduce Overloading of an arity that a default argument already defined, and 1 Introduce Duplicate Definition of `_ = render(lv)`, a call for its side effects), 67 commits that failed with a NullPointerException in the mappers, and Elixir syntax that the parser did not read (a struct name such as `%^type{}`, the atoms `:+++` and `:---`, a field named `in`, keys such as `a@host:`, and a `\"""` inside a heredoc). The parser errors also made a whole file of Phoenix LiveView a generic module of its file, and so 79 false refactorings in two small commits. All of them are fixed in the results above. Of the 5,251 Elixir files of these repositories, 7, all in elixir-lang/elixir, still do not parse, for syntax found only in the tests of its tokenizer and in the definition of `@` in `Kernel`.
+
+### Official Elixir parser
+RefactoringMiner can read Elixir files with the official Elixir parser, through Sourceror, instead of its hand-written parser ([how to](how-to.md#how-to-read-elixir-files-with-the-official-elixir-parser)). The two were compared on the same 10 repositories, with Elixir 1.18.4, in three ways, with the tools in [elixir-benchmark](elixir-benchmark/): `ParserDiff.java` compares the trees of the two parsers file by file, and `file_versions.py` writes every version of the Elixir files that the 8,670 commits changed.
+
+**Trees.** The official tree is turned into the tree of the hand-written parser, so the two can be compared node by node (kind, value, positions, children):
+
+| Files | Compared | Same tree | Different | Read by the hand-written parser as a fallback | With errors of the hand-written parser |
+|---|---|---|---|---|---|
+| Current versions (`.ex` and `.exs`, outside `deps`) | 5,581 | 5,566 (99.7%) | 15 | 1 | 6 |
+| Every version changed by the 8,670 commits | 21,094 | 20,969 (99.4%) | 125 | 646 | 77 |
+
+Of the 125 differences in the versions, 113 are errors of the hand-written parser that the official parser gets right, as Elixir itself reads the code:
+* 76: `=>` binds looser than `|`, i.e., `optional(:scope) => String.t() | nil` in a type;
+* 16: a do block given to `@foo quote do ... end` (Elixir gives it to `foo`);
+* 14: a heredoc right after a name, as in `@doc"""` and `Mix.shell().info"""`;
+* 7: `assert << ... >> = x`, `!if a do ... end || ...`, and `@unquote(label)(...)`.
+
+The other 12 are details of the conversion: 6 versions of `fn () when ... ->` (the official tree has no empty parentheses), and 6 of a string with a lone combining accent, whose column Elixir counts in graphemes. The 646 fallbacks are 641 templates of the generators of Phoenix, which hold EEx tags and are not Elixir code, 1 broken file in a commit of Phoenix LiveView, and 4 versions of a test of Elixir that writes `@1`, which the conversion does not support.
+
+**Tests.** The 84 Elixir tests pass with `RM_ELIXIR_PARSER=official`, and the examples of the catalog (80 pairs) give the same refactorings with the two parsers; 3 of their files are not valid Elixir, so the hand-written parser reads them as a fallback.
+
+**Refactorings.** With the official parser, the benchmark above detects 14,054 refactorings instead of 14,093, and every difference comes from a file that the hand-written parser misread:
+* 42 detections are gone, all false: 37 in a commit that only adds a test (33 Rename Method, 2 Move Method and 2 Add Method Modifier) to `quoted_ast_test.exs` of Elixir (an anonymous call with a do block, `callback.(arg) do ... end`, that the hand-written parser cannot read), 4 Move Method and Remove Method Modifier from a whole file read as a generic module (`interval.ex` of Plausible), and 1 Inline Method in Anoma, where `@spec(f(x) :: t, :error)` closed the module too early;
+* 3 detections are new: 2 Add Function Specification in `kernel.ex` of Elixir, which the hand-written parser cannot read, and 1 Rename Method of a test in Ecto, after `assert << ... >> = x`;
+* 8 detections are the same, with the right module: `Kernel` and `Plausible.Stats.Interval` instead of a generic module of the file.
+
+The run reads 35,108 files with the official parser and 1,232 with the hand-written parser as a fallback (1,224 templates of Phoenix, 2 of the broken file of Phoenix LiveView, and 6 of the test with `@1`), with no file timed out and no failed commit. It takes 64 minutes instead of 25.
