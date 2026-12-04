@@ -14,7 +14,7 @@ import org.refactoringminer.api.RefactoringType;
 
 import extension.base.lang.elixir.ElixirNode;
 import extension.base.lang.elixir.ElixirNode.Kind;
-import extension.base.lang.elixir.ElixirParser;
+import extension.base.lang.elixir.ElixirParsing;
 import gr.uom.java.xmi.LocationInfo;
 import gr.uom.java.xmi.LocationInfo.CodeElementType;
 import gr.uom.java.xmi.UMLModel;
@@ -114,7 +114,7 @@ public class ElixirCatalogRefactoringDetector {
 			this.offset = Math.max(0, Math.min(location.getStartOffset(), fileContent.length()));
 			int end = Math.max(offset, Math.min(location.getEndOffset() + 1, fileContent.length()));
 			this.source = fileContent.substring(offset, end);
-			ElixirNode file = new ElixirParser(source).parseFile();
+			ElixirNode file = ElixirParsing.parseTree(source);
 			this.root = file;
 			walk(file, null);
 		}
@@ -993,7 +993,7 @@ public class ElixirCatalogRefactoringDetector {
 		int offset = Math.max(0, Math.min(location.getStartOffset(), fileContent.length()));
 		int end = Math.max(offset, Math.min(location.getEndOffset() + 1, fileContent.length()));
 		String source = fileContent.substring(offset, end);
-		ElixirNode file = new ElixirParser(source).parseFile();
+		ElixirNode file = ElixirParsing.parseTree(source);
 		for (ElixirNode node : file.children) {
 			if (isLocalCall(node, "defmodule")) {
 				ElixirNode body = section(node, "do");
@@ -2424,7 +2424,7 @@ public class ElixirCatalogRefactoringDetector {
 			Map<String, Macro> macros = new LinkedHashMap<>();
 			for (String content : m.getElixirSourceMap().values()) {
 				if (!content.contains("defmacro")) continue;
-				ElixirNode file = new ElixirParser(content).parseFile();
+				ElixirNode file = ElixirParsing.parseTree(content);
 				List<ElixirNode> pending = new ArrayList<>(List.of(file));
 				Map<ElixirNode, String> modules = new java.util.HashMap<>();
 				while (!pending.isEmpty()) {

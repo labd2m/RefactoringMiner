@@ -15,7 +15,7 @@ import extension.ast.node.unit.LangCompilationUnit;
 import extension.base.LangSupportedEnum;
 import extension.base.lang.elixir.ElixirNode;
 import extension.base.lang.elixir.ElixirNode.Kind;
-import extension.base.lang.elixir.ElixirParser;
+import extension.base.lang.elixir.ElixirParsing;
 import extension.base.lang.elixir.ElixirToken.StringPart;
 import gr.uom.java.xmi.Visibility;
 
@@ -63,8 +63,7 @@ public class ElixirASTBuilder {
     }
 
     public static LangCompilationUnit parse(String src) {
-        ElixirParser parser = new ElixirParser(src);
-        ElixirNode file = parser.parseFile();
+        ElixirNode file = ElixirParsing.parseTree(src);
         return new ElixirASTBuilder(src).build(file);
     }
 
